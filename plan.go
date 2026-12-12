@@ -156,15 +156,13 @@ func compile(t reflect.Type, seen map[reflect.Type]*plan) *plan {
 			}
 			f.prefix = string(append(appendString(nil, name), ':'))
 			p.fixedKeys = p.fixedKeys && !f.empty && !f.zero
-			if p.fixedKeys {
-				sep := ","
-				if len(p.fields) == 0 {
-					sep = "{"
-				}
-				f.literal = sep + f.prefix
-				if f.value.kind == reflect.String {
-					f.literal += "\""
-				}
+			sep := ","
+			if len(p.fields) == 0 {
+				sep = "{"
+			}
+			f.literal = sep + f.prefix
+			if f.value.kind == reflect.String {
+				f.literal += "\""
 			}
 			p.stringFields = p.stringFields && f.value.kind == reflect.String
 			p.fields = append(p.fields, f)

@@ -97,7 +97,7 @@ Omnic implements its own type cache, struct codec, and string scanner, drawing o
 - [plan.go](plan.go) inspects fields and tags on first use. The resulting immutable metadata supports concurrent reads. Cache collisions fall back to a full type lookup.
 - [encode.go](encode.go) precomputes field prefixes for structs with a fixed set of keys. For large array elements it estimates the remaining output size, reserving at most 1 MiB extra per estimate. The scratch pool retains buffers up to 256 KiB. Larger results transfer their backing array to the caller.
 - [map.go](map.go) sorts string keys. It collects keys and values together for `map[string]string`, using stack storage for up to eight pairs.
-- [decode.go](decode.go) matches keys and colons directly when fields appear in declaration order. It uses a general lookup for reordered, escaped, or case-insensitive keys.
+- [decode.go](decode.go) matches keys and colons directly when fields appear in declaration order. For documents up to 128 bytes decoded directly into structs without maps or slices, it also matches field separators and opening quotes in one step. On a mismatch, the general parser resumes at the current field. This covers reordered, escaped, and case-insensitive keys.
 - [spans.go](spans.go) indexes compact string maps and arrays of all-string structs before allocating the destination. A pooled index holds at most 16,384 pairs of offsets (256 KiB on 64-bit platforms). Escapes, unsupported layouts and longer collections use the general decoder. See the [Sonic comparison](benchmarks/SONIC.md) for the throughput and memory tradeoffs.
 - On ARM64, [scan_arm64.s](scan_arm64.s) skips clean 64-byte ASCII blocks. Other CPUs, race builds and `-tags purego` use the portable scanner.
 - [string.go](string.go) scans eight bytes at a time and handles special characters separately. [unescape.go](unescape.go) handles JSON escapes and UTF-16 surrogate pairs.
@@ -114,9 +114,13 @@ go vet ./...
 go test -fuzz=FuzzJSON -fuzztime=30s
 go test -fuzz=FuzzEnvelope -fuzztime=30s
 go test -fuzz=FuzzStringRows -fuzztime=30s
+go test -fuzz=FuzzAdaptiveObject -fuzztime=30s
 cd benchmarks
+go test -run '^$' -bench BenchmarkAdaptive -benchmem -benchtime=250ms -count=5
 go test -run '^$' -bench BenchmarkJSON -benchmem -benchtime=250ms -count=5
 ```
+
+The [adaptive decoding results](benchmarks/results/adaptive.csv) compare this implementation with v0.1.2 on Apple M2 Max, Go 1.27.5, darwin/arm64, with `GOMAXPROCS=12`. Each row includes the round duration, medians and individual timings. Negative changes indicate lower ns/op. Parallel and Immutable use 96 workers and measure aggregate throughput.
 
 The tables below and the [five-sample comparison (in Chinese)](benchmarks/COMPARISON.md) record the earlier baseline. See the [concurrent decoding update (in Chinese)](benchmarks/SONIC.md) and the [earlier measurements (in Chinese)](benchmarks/OPTIMIZATIONS.md) for the new map and float paths, large responses, and concurrent decoding of both repeated and distinct messages.
 

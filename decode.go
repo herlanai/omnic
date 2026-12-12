@@ -33,6 +33,9 @@ func UnmarshalStrictString(data string, dst any) error {
 	return decode(nil, dst, true, data)
 }
 
+// Above this size the shared scanner and collection paths dominate.
+const smallObjectLimit = 128
+
 type decoder struct {
 	b       []byte
 	i       int
@@ -72,6 +75,10 @@ func decode(data []byte, dst any, strict bool, source string) error {
 			return err
 		}
 		d.i = int(dec.InputOffset())
+	} else if len(data) <= smallObjectLimit && p.kind == reflect.Struct && !p.dynamic && len(data) > 0 && data[0] == '{' {
+		if err := d.smallObject(p, v); err != nil {
+			return err
+		}
 	} else {
 		if p.records && len(data) >= 128 {
 			d.records.active = true
@@ -133,7 +140,7 @@ func (d *decoder) value(p *plan, v reflect.Value) error {
 	case reflect.Map:
 		return d.mapping(p, v)
 	case reflect.Struct:
-		return d.object(p, v)
+		return d.object(p, v, 0)
 	case reflect.Slice:
 		return d.array(p.elem, v)
 	case reflect.String:
@@ -200,15 +207,57 @@ func (d *decoder) number(k reflect.Kind, v reflect.Value) error {
 	return nil
 }
 
-func (d *decoder) object(p *plan, v reflect.Value) error {
-	if !d.take('{') {
-		return d.fail("expected object")
+// smallObject consumes complete field literals, including the separator.
+// On a layout mismatch, resume the normal parser at the next separator.
+func (d *decoder) smallObject(p *plan, v reflect.Value) error {
+	for n := range p.fields {
+		f := &p.fields[n]
+		if !bytes.HasPrefix(d.b[d.i:], []byte(f.literal)) {
+			return d.object(p, v, n)
+		}
+		d.i += len(f.literal)
+		if f.value.kind == reflect.String {
+			s, err := d.stringBody()
+			if err != nil {
+				return err
+			}
+			v.Field(f.index).SetString(s)
+		} else {
+			d.space()
+			if err := d.value(f.value, v.Field(f.index)); err != nil {
+				return err
+			}
+		}
+		if d.take('}') {
+			return nil
+		}
 	}
-	d.space()
-	if d.take('}') {
-		return nil
+	return d.object(p, v, len(p.fields))
+}
+
+// n is the number of fields already consumed. The cursor points to
+// the opening brace for n == 0, or just past the last value otherwise.
+func (d *decoder) object(p *plan, v reflect.Value, n int) error {
+	if n == 0 {
+		if !d.take('{') {
+			return d.fail("expected object")
+		}
+		d.space()
+		if d.take('}') {
+			return nil
+		}
 	}
-	for n := 0; ; n++ {
+	for ; ; n++ {
+		if n > 0 {
+			d.space()
+			if d.take('}') {
+				return nil
+			}
+			if !d.take(',') {
+				return d.fail("expected ',' or '}'")
+			}
+			d.space()
+		}
 		var f *field
 		// In declaration order the quoted key and colon can be consumed together.
 		if n < len(p.fields) && bytes.HasPrefix(d.b[d.i:], []byte(p.fields[n].prefix)) {
@@ -251,14 +300,6 @@ func (d *decoder) object(p *plan, v reflect.Value) error {
 		} else if err := d.value(f.value, v.Field(f.index)); err != nil {
 			return err
 		}
-		d.space()
-		if d.take('}') {
-			return nil
-		}
-		if !d.take(',') {
-			return d.fail("expected ',' or '}'")
-		}
-		d.space()
 	}
 }
 
@@ -320,8 +361,29 @@ func (d *decoder) str() (string, error) {
 	if !d.take('"') {
 		return "", d.fail("expected string")
 	}
+	return d.stringBody()
+}
+
+// The opening quote has already been consumed. For tails shorter than
+// one machine word, scan ASCII inline and delegate UTF-8 to plainEnd.
+func (d *decoder) stringBody() (string, error) {
 	start := d.i
-	i := plainEnd(d.b, start)
+	i := start
+	if len(d.b)-i < 8 {
+		for i < len(d.b) {
+			c := d.b[i]
+			if c >= utf8.RuneSelf {
+				i = plainEnd(d.b, i)
+				break
+			}
+			if c < ' ' || c == '"' || c == '\\' {
+				break
+			}
+			i++
+		}
+	} else {
+		i = plainEnd(d.b, start)
+	}
 	if i == len(d.b) {
 		return "", d.fail("unterminated string")
 	}

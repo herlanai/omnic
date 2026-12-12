@@ -97,7 +97,7 @@ func worker(r io.Reader, w io.Writer) error {
 - [plan.go](plan.go) 在第一次遇到类型时分析字段和标签。不可变的类型信息可并发读取。缓存槽发生冲突时按完整类型查找。
 - [encode.go](encode.go) 为固定字段结构体预先拼接字段前缀。对于元素较大的数组，按首个元素估算剩余空间，单次预留上限约 1 MiB。临时缓冲区池只保留容量不超过 256 KiB 的数组，超过该长度的结果直接交给调用方。
 - [map.go](map.go) 按字符串键排序。`map[string]string` 一次遍历收集键值对，最多 8 对时使用栈上空间。
-- [decode.go](decode.go) 按声明顺序尝试直接匹配键和冒号，乱序、转义键及大小写变体走通用匹配。
+- [decode.go](decode.go) 按声明顺序尝试直接匹配键和冒号，当输入不超过 128 字节且直接解码到不含 map 或切片的结构体时，还会一起匹配分隔符和字符串起始引号。遇到乱序、转义键或大小写变体，通用解析器从当前字段继续。
 - [spans.go](spans.go) 对紧凑的字符串 map、纯字符串结构体数组先记录位置，再按数量分配。池中每个索引最多存放 16,384 对偏移量，在 64 位平台占用 256 KiB。遇到转义、布局不匹配或集合超限时由通用解码器处理。详见[并发解码对比](benchmarks/SONIC.md)。
 - ARM64 的 [scan_arm64.s](scan_arm64.s) 每次跳过 64 字节的普通 ASCII 文本。其他架构、竞态检测和 `-tags purego` 使用可移植实现。
 - [string.go](string.go) 每次扫描 8 字节，遇到特殊字符时单独处理。[unescape.go](unescape.go) 处理 JSON 转义和 UTF-16 代理对。
@@ -106,7 +106,9 @@ func worker(r io.Reader, w io.Writer) error {
 
 ## 复测
 
-下表和[四框架对比报告](benchmarks/COMPARISON.md)保留优化前的历史数据。最新并发解码数据见[Sonic 对比](benchmarks/SONIC.md)，map 和大响应编码见[编解码优化记录](benchmarks/OPTIMIZATIONS.md)。
+[自适应解码实测数据](benchmarks/results/adaptive.csv)对比本版与 v0.1.2，测试环境为 Apple M2 Max、Go 1.27.5、darwin/arm64、`GOMAXPROCS=12`。各行包含单轮目标时长、中位数和每轮耗时。耗时变化为负表示更快。Parallel 和 Immutable 使用 96 个工作协程，衡量整体吞吐量。
+
+下表和[四框架对比报告](benchmarks/COMPARISON.md)保留优化前的历史数据。上一轮并发解码数据见[Sonic 对比](benchmarks/SONIC.md)，map 和大响应编码见[编解码优化记录](benchmarks/OPTIMIZATIONS.md)。
 
 ```sh
 go test -race ./...
@@ -114,7 +116,9 @@ go vet ./...
 go test -fuzz=FuzzJSON -fuzztime=30s
 go test -fuzz=FuzzEnvelope -fuzztime=30s
 go test -fuzz=FuzzStringRows -fuzztime=30s
+go test -fuzz=FuzzAdaptiveObject -fuzztime=30s
 cd benchmarks
+go test -run '^$' -bench BenchmarkAdaptive -benchmem -benchtime=250ms -count=5
 go test -run '^$' -bench BenchmarkJSON -benchmem -benchtime=250ms -count=5
 ```
 
