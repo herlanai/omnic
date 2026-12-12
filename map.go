@@ -54,6 +54,9 @@ func (d *decoder) mapping(p *plan, v reflect.Value) error {
 	if !d.take('{') {
 		return d.fail("expected object")
 	}
+	if p.stringMap && d.stringObject(v) {
+		return nil
+	}
 	if v.IsNil() {
 		v.Set(reflect.MakeMap(v.Type()))
 	}

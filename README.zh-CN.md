@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-[查看本轮优化结果](benchmarks/OPTIMIZATIONS.md) · [查看 Sonic、Omnic、Segment 和 json-iterator 四框架对比报告](benchmarks/COMPARISON.md) · [下载五轮实测汇总 CSV](benchmarks/results/medians.csv)
+[高并发解码对比 Sonic](benchmarks/SONIC.md) · [编解码优化记录](benchmarks/OPTIMIZATIONS.md) · [查看 Sonic、Omnic、Segment 和 json-iterator 四框架对比报告](benchmarks/COMPARISON.md) · [下载五轮实测汇总 CSV](benchmarks/results/medians.csv)
 
 面向 OmniFlux 的 Go JSON 编解码包。主模块要求 Go 1.24 或更新版本，只依赖标准库。
 
@@ -36,7 +36,7 @@ func echo(body []byte, dst []byte) ([]byte, error) {
 
 三种解码都拒绝尾随的非空白内容，都允许重复键，按出现顺序处理。出错时目标可能已被部分写入，请丢弃该结果。
 
-请求体大小限制由 HTTP 层负责。字节切片接口不会保留调用方的输入缓冲区。输入不超过 16 KiB 时，集合中的字符串可以共享一份私有拷贝。记录内容各异时，解码器把未转义的短字符串放入最大 16 KiB 的存储块。解析结构体数组时，只有带引号的完整字符串逐字节匹配，才会复用本次请求内已解码的值。自定义解码方法需要自行遵守 Go 的输入所有权约定。
+请求体大小限制由 HTTP 层负责。字节切片接口不会保留调用方的输入缓冲区。输入不超过 16 KiB 时，集合中的字符串可以共享一份私有拷贝。对紧凑的纯字符串记录，长度不足 1 KiB 的字符串可共享最大 16 KiB 的存储块，更长的字符串可共享最大 128 KiB 的存储块。长期保留单个字段可能使所在的整块内存无法回收。解析结构体数组时，只有带引号的完整字符串逐字节匹配，才会复用本次请求内已解码的值。自定义解码方法需要自行遵守 Go 的输入所有权约定。
 
 ## 并发和多进程
 
@@ -98,19 +98,22 @@ func worker(r io.Reader, w io.Writer) error {
 - [encode.go](encode.go) 为固定字段结构体预先拼接字段前缀。对于元素较大的数组，按首个元素估算剩余空间，单次预留上限约 1 MiB。临时缓冲区池只保留容量不超过 256 KiB 的数组，超过该长度的结果直接交给调用方。
 - [map.go](map.go) 按字符串键排序。`map[string]string` 一次遍历收集键值对，最多 8 对时使用栈上空间。
 - [decode.go](decode.go) 按声明顺序尝试直接匹配键和冒号，乱序、转义键及大小写变体走通用匹配。
+- [spans.go](spans.go) 对紧凑的字符串 map、纯字符串结构体数组先记录位置，再按数量分配。池中每个索引最多存放 16,384 对偏移量，在 64 位平台占用 256 KiB。遇到转义、布局不匹配或集合超限时由通用解码器处理。详见[并发解码对比](benchmarks/SONIC.md)。
+- ARM64 的 [scan_arm64.s](scan_arm64.s) 每次跳过 64 字节的普通 ASCII 文本。其他架构、竞态检测和 `-tags purego` 使用可移植实现。
 - [string.go](string.go) 每次扫描 8 字节，遇到特殊字符时单独处理。[unescape.go](unescape.go) 处理 JSON 转义和 UTF-16 代理对。
 
 自研路径覆盖字符串、布尔、整数、浮点数、指针、非字节切片、键为内置 `string` 且值类型受支持的 map 和由它们组成的普通结构体，支持 `omitempty` 与 `omitzero`。遇到其他 map、数组、接口、递归类型、匿名嵌入、`[]byte`、`json.Number`、`json.RawMessage`、`,string` 或自定义编解码方法时，整棵值交给 `encoding/json`。这些场景不适用下方的性能结论。错误类型和文本可能与标准库不同。
 
 ## 复测
 
-下表和[四框架对比报告](benchmarks/COMPARISON.md)保留优化前的历史数据。最新的 map 和浮点数处理、大响应编码，以及重复与不同消息的并发解码数据见[本轮优化结果](benchmarks/OPTIMIZATIONS.md)。
+下表和[四框架对比报告](benchmarks/COMPARISON.md)保留优化前的历史数据。最新并发解码数据见[Sonic 对比](benchmarks/SONIC.md)，map 和大响应编码见[编解码优化记录](benchmarks/OPTIMIZATIONS.md)。
 
 ```sh
 go test -race ./...
 go vet ./...
 go test -fuzz=FuzzJSON -fuzztime=30s
 go test -fuzz=FuzzEnvelope -fuzztime=30s
+go test -fuzz=FuzzStringRows -fuzztime=30s
 cd benchmarks
 go test -run '^$' -bench BenchmarkJSON -benchmem -benchtime=250ms -count=5
 ```

@@ -73,7 +73,7 @@ func decode(data []byte, dst any, strict bool, source string) error {
 		}
 		d.i = int(dec.InputOffset())
 	} else {
-		if source == "" && p.records && len(data) >= 128 {
+		if p.records && len(data) >= 128 {
 			d.records.active = true
 		} else if source == "" && p.dynamic && len(data) <= 16<<10 {
 			d.shared = string(data)
@@ -285,6 +285,9 @@ func (d *decoder) array(elem *plan, v reflect.Value) error {
 		v.Set(reflect.MakeSlice(v.Type(), 0, 0))
 		return nil
 	}
+	if elem.stringFields && len(d.b)-d.i >= 128 && d.stringArray(elem, v) {
+		return nil
+	}
 	start := d.i
 	for i := 0; ; i++ {
 		if i == v.Cap() {
@@ -318,37 +321,51 @@ func (d *decoder) str() (string, error) {
 		return "", d.fail("expected string")
 	}
 	start := d.i
-	for i := start; i < len(d.b); {
-		if len(d.b)-i >= 8 {
-			mask := special(binary.LittleEndian.Uint64(d.b[i:]))
+	i := plainEnd(d.b, start)
+	if i == len(d.b) {
+		return "", d.fail("unterminated string")
+	}
+	if d.b[i] != '"' {
+		return d.unescape(start, i)
+	}
+	d.i = i + 1
+	if d.shared != "" {
+		return d.shared[start:i], nil
+	}
+	return d.ownString(start, i), nil
+}
+
+// plainEnd stops at a closing quote or the first byte needing special handling.
+func plainEnd(b []byte, start int) int {
+	i := start
+	if len(b)-i >= 128 && special(binary.LittleEndian.Uint64(b[i:])) == 0 {
+		i += 8
+		i += asciiBlocks(b[i:])
+	}
+	for i < len(b) {
+		if len(b)-i >= 8 {
+			mask := special(binary.LittleEndian.Uint64(b[i:]))
 			if mask == 0 {
 				i += 8
 				continue
 			}
 			i += bits.TrailingZeros64(mask) / 8
 		}
-		c := d.b[i]
-		if c == '"' {
-			d.i = i + 1
-			if d.shared != "" {
-				return d.shared[start:i], nil
-			}
-			return d.ownString(start, i), nil
-		}
-		if c == '\\' || c < ' ' {
-			return d.unescape(start, i)
+		c := b[i]
+		if c == '"' || c == '\\' || c < ' ' {
+			break
 		}
 		if c >= utf8.RuneSelf {
-			_, n := utf8.DecodeRune(d.b[i:])
+			_, n := utf8.DecodeRune(b[i:])
 			if n == 1 {
-				return d.unescape(start, i)
+				break
 			}
 			i += n
-			continue
+		} else {
+			i++
 		}
-		i++
 	}
-	return "", d.fail("unterminated string")
+	return i
 }
 
 func (d *decoder) digits() bool {
@@ -361,7 +378,7 @@ func (d *decoder) digits() bool {
 
 // Cache only within this document. An entry includes both quotes, so a
 // successful byte comparison proves the entire token was already validated.
-// Collisions just replace the hint. The returned string always owns its data.
+// Collisions just replace the hint. Byte inputs are copied before reuse.
 type recordCache struct {
 	misses  int
 	active  bool

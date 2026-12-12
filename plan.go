@@ -17,11 +17,12 @@ type plan struct {
 	fields []field
 	elem   *plan
 	// Estimated capacity for fixed-shape values. Collections use a scratch buffer.
-	size      int
-	dynamic   bool
-	fixedKeys bool
-	stringMap bool
-	records   bool
+	size         int
+	dynamic      bool
+	fixedKeys    bool
+	stringMap    bool
+	stringFields bool
+	records      bool
 }
 
 type field struct {
@@ -117,6 +118,7 @@ func compile(t reflect.Type, seen map[reflect.Type]*plan) *plan {
 		names := make(map[string]bool)
 		p.size = 2
 		p.fixedKeys = true
+		p.stringFields = true
 		for i := range t.NumField() {
 			sf := t.Field(i)
 			tag := sf.Tag.Get("json")
@@ -164,12 +166,14 @@ func compile(t reflect.Type, seen map[reflect.Type]*plan) *plan {
 					f.literal += "\""
 				}
 			}
+			p.stringFields = p.stringFields && f.value.kind == reflect.String
 			p.fields = append(p.fields, f)
 			p.dynamic = p.dynamic || f.value.dynamic
 			p.records = p.records || f.value.records
 			p.size = min(4096, p.size+len(f.prefix)+1+f.value.size)
 		}
 		p.fixedKeys = p.fixedKeys && len(p.fields) > 0
+		p.stringFields = p.stringFields && len(p.fields) > 0
 	default:
 		return nil
 	}

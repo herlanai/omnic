@@ -4,7 +4,7 @@
 
 Omnic is a Go JSON codec for OmniFlux. The core module requires Go 1.24 or later and uses only the standard library.
 
-[Optimization results (in Chinese)](benchmarks/OPTIMIZATIONS.md) · [Compare Sonic, Omnic, Segment, and json-iterator (in Chinese)](benchmarks/COMPARISON.md) · [Benchmark medians (CSV)](benchmarks/results/medians.csv)
+[Concurrent decoding vs Sonic (in Chinese)](benchmarks/SONIC.md) · [Encoding and decoding results (in Chinese)](benchmarks/OPTIMIZATIONS.md) · [Compare Sonic, Omnic, Segment, and json-iterator (in Chinese)](benchmarks/COMPARISON.md) · [Benchmark medians (CSV)](benchmarks/results/medians.csv)
 
 ## Quick start
 
@@ -36,7 +36,7 @@ func echo(body []byte, dst []byte) ([]byte, error) {
 
 All decoders reject trailing non-whitespace data and process duplicate keys in input order. Discard the destination on error because it may have been partially updated.
 
-Set request body limits in the HTTP layer. The byte APIs do not retain the caller's input buffer. Collections in documents up to 16 KiB can share a private copy. When records contain distinct values, the decoder packs short plain strings into blocks of at most 16 KiB. For repeated fields in arrays of structs, the decoder can reuse a previously decoded string after matching the entire quoted token. This cache never crosses request boundaries. Custom decoding methods must copy any input bytes they retain.
+Set request body limits in the HTTP layer. The byte APIs do not retain the caller's input buffer. Collections in documents up to 16 KiB can share a private copy. In compact string records, plain strings shorter than 1 KiB share blocks of up to 16 KiB. Larger strings can share up to 128 KiB. A field kept after decoding can retain its block. For repeated fields in arrays of structs, the decoder can reuse a previously decoded string after matching the entire quoted token. This cache never crosses request boundaries. Custom decoding methods must copy any input bytes they retain.
 
 ## Concurrency and multiple processes
 
@@ -98,6 +98,8 @@ Omnic implements its own type cache, struct codec, and string scanner, drawing o
 - [encode.go](encode.go) precomputes field prefixes for structs with a fixed set of keys. For large array elements it estimates the remaining output size, reserving at most 1 MiB extra per estimate. The scratch pool retains buffers up to 256 KiB. Larger results transfer their backing array to the caller.
 - [map.go](map.go) sorts string keys. It collects keys and values together for `map[string]string`, using stack storage for up to eight pairs.
 - [decode.go](decode.go) matches keys and colons directly when fields appear in declaration order. It uses a general lookup for reordered, escaped, or case-insensitive keys.
+- [spans.go](spans.go) indexes compact string maps and arrays of all-string structs before allocating the destination. A pooled index holds at most 16,384 pairs of offsets (256 KiB on 64-bit platforms). Escapes, unsupported layouts and longer collections use the general decoder. See the [Sonic comparison](benchmarks/SONIC.md) for the throughput and memory tradeoffs.
+- On ARM64, [scan_arm64.s](scan_arm64.s) skips clean 64-byte ASCII blocks. Other CPUs, race builds and `-tags purego` use the portable scanner.
 - [string.go](string.go) scans eight bytes at a time and handles special characters separately. [unescape.go](unescape.go) handles JSON escapes and UTF-16 surrogate pairs.
 
 The optimized path supports strings, booleans, integers, floats, pointers, non-byte slices, maps keyed by the built-in `string` type with supported values, and plain structs composed of those types. It honors `omitempty` and `omitzero`.
@@ -111,11 +113,12 @@ go test -race ./...
 go vet ./...
 go test -fuzz=FuzzJSON -fuzztime=30s
 go test -fuzz=FuzzEnvelope -fuzztime=30s
+go test -fuzz=FuzzStringRows -fuzztime=30s
 cd benchmarks
 go test -run '^$' -bench BenchmarkJSON -benchmem -benchtime=250ms -count=5
 ```
 
-The tables below and the [five-sample comparison (in Chinese)](benchmarks/COMPARISON.md) record the earlier baseline. See the [latest measurements (in Chinese)](benchmarks/OPTIMIZATIONS.md) for the new map and float paths, large responses, and concurrent decoding of both repeated and distinct messages.
+The tables below and the [five-sample comparison (in Chinese)](benchmarks/COMPARISON.md) record the earlier baseline. See the [concurrent decoding update (in Chinese)](benchmarks/SONIC.md) and the [earlier measurements (in Chinese)](benchmarks/OPTIMIZATIONS.md) for the new map and float paths, large responses, and concurrent decoding of both repeated and distinct messages.
 
 The [separate benchmark module](benchmarks/json_test.go) uses OmniFlux's Small (11 bytes) and Chat (32 messages, 3,988 bytes) fixtures. Multilingual contains eight messages with Chinese text, quotes, line breaks, HTML, and emoji. Benchmarks verify encoded bytes and decoded fields before timing. Each decode uses a fresh destination. Append reuses a buffer with sufficient capacity.
 
