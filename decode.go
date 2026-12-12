@@ -11,35 +11,54 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+	"unsafe"
 )
 
 // Unmarshal reads one complete JSON value. Unknown object fields are ignored.
 // As with UnmarshalStrict, discard the destination after an error.
 func Unmarshal(data []byte, dst any) error {
-	return decode(data, dst, false)
+	return decode(data, dst, false, "")
 }
 
 // UnmarshalStrict rejects invalid UTF-8, unknown struct fields and trailing data.
 // Strings and byte slices remain valid after the input buffer is reused.
 func UnmarshalStrict(data []byte, dst any) error {
-	return decode(data, dst, true)
+	return decode(data, dst, true, "")
+}
+
+// UnmarshalStrictString applies UnmarshalStrict to immutable input. Plain string
+// fields may retain the entire source. Prefer UnmarshalStrict for pooled bytes
+// or when a short field may outlive a large document.
+func UnmarshalStrictString(data string, dst any) error {
+	return decode(nil, dst, true, data)
 }
 
 type decoder struct {
-	b      []byte
-	i      int
-	strict bool
-	shared string
+	b       []byte
+	i       int
+	strict  bool
+	records recordCache
+	shared  string
+	arena   strings.Builder
 }
 
-func decode(data []byte, dst any, strict bool) error {
+func decode(data []byte, dst any, strict bool, source string) error {
 	v := reflect.ValueOf(dst)
 	if v.Kind() != reflect.Pointer || v.IsNil() {
 		return &json.InvalidUnmarshalError{Type: reflect.TypeOf(dst)}
 	}
 	v = v.Elem()
 	p := lookup(v.Type())
-	d := decoder{b: data, strict: strict}
+	if source != "" {
+		if p == nil {
+			// Custom methods must never receive a writable view into a string.
+			data = []byte(source)
+		} else {
+			// The native parser only reads data and never exposes this slice.
+			data = unsafe.Slice(unsafe.StringData(source), len(source))
+		}
+	}
+	d := decoder{b: data, strict: strict, shared: source}
 	if p == nil {
 		if !strict {
 			return json.Unmarshal(data, dst)
@@ -54,9 +73,9 @@ func decode(data []byte, dst any, strict bool) error {
 		}
 		d.i = int(dec.InputOffset())
 	} else {
-		// One owned copy amortizes the cost of many small strings. Don't
-		// retain large request bodies through a single short substring.
-		if p.dynamic && len(data) <= 16<<10 {
+		if source == "" && p.records && len(data) >= 128 {
+			d.records.active = true
+		} else if source == "" && p.dynamic && len(data) <= 16<<10 {
 			d.shared = string(data)
 		}
 		d.space()
@@ -76,7 +95,7 @@ func (d *decoder) fail(msg string) error {
 }
 
 func (d *decoder) space() {
-	for d.i < len(d.b) {
+	for d.i < len(d.b) && d.b[d.i] <= ' ' {
 		switch d.b[d.i] {
 		case ' ', '\n', '\r', '\t':
 			d.i++
@@ -100,7 +119,7 @@ func (d *decoder) value(p *plan, v reflect.Value) error {
 	}
 	if d.b[d.i] == 'n' && bytes.HasPrefix(d.b[d.i:], []byte("null")) {
 		d.i += 4
-		if p.kind == reflect.Pointer || p.kind == reflect.Slice {
+		if p.kind == reflect.Pointer || p.kind == reflect.Slice || p.kind == reflect.Map {
 			v.SetZero()
 		}
 		return nil
@@ -111,6 +130,8 @@ func (d *decoder) value(p *plan, v reflect.Value) error {
 			v.Set(reflect.New(v.Type().Elem()))
 		}
 		return d.value(p.elem, v.Elem())
+	case reflect.Map:
+		return d.mapping(p, v)
 	case reflect.Struct:
 		return d.object(p, v)
 	case reflect.Slice:
@@ -133,21 +154,35 @@ func (d *decoder) value(p *plan, v reflect.Value) error {
 			return d.fail("expected boolean")
 		}
 	default:
-		return d.integer(p.kind, v)
+		return d.number(p.kind, v)
 	}
 	return nil
 }
 
-func (d *decoder) integer(k reflect.Kind, v reflect.Value) error {
+func (d *decoder) number(k reflect.Kind, v reflect.Value) error {
 	start := d.i
 	d.take('-')
-	if d.i == len(d.b) || d.b[d.i]-'0' > 9 {
-		return d.fail("expected integer")
+	if !d.take('0') && !d.digits() {
+		return d.fail("expected number")
 	}
-	if !d.take('0') {
-		for d.i < len(d.b) && d.b[d.i]-'0' <= 9 {
-			d.i++
+	if k == reflect.Float32 || k == reflect.Float64 {
+		if d.take('.') && !d.digits() {
+			return d.fail("missing fraction")
 		}
+		if d.take('e') || d.take('E') {
+			if !d.take('-') {
+				d.take('+')
+			}
+			if !d.digits() {
+				return d.fail("missing exponent")
+			}
+		}
+		x, err := strconv.ParseFloat(string(d.b[start:d.i]), v.Type().Bits())
+		if err != nil {
+			return err
+		}
+		v.SetFloat(x)
+		return nil
 	}
 	if k >= reflect.Int && k <= reflect.Int64 {
 		x, err := strconv.ParseInt(string(d.b[start:d.i]), 10, v.Type().Bits())
@@ -202,7 +237,13 @@ func (d *decoder) object(p *plan, v reflect.Value) error {
 			}
 			d.i += int(dec.InputOffset())
 		} else if f.value.kind == reflect.String && d.i < len(d.b) && d.b[d.i] == '"' {
-			s, err := d.str()
+			var s string
+			var err error
+			if d.records.active {
+				s, err = d.fieldString(f.index)
+			} else {
+				s, err = d.str()
+			}
 			if err != nil {
 				return err
 			}
@@ -292,7 +333,7 @@ func (d *decoder) str() (string, error) {
 			if d.shared != "" {
 				return d.shared[start:i], nil
 			}
-			return string(d.b[start:i]), nil
+			return d.ownString(start, i), nil
 		}
 		if c == '\\' || c < ' ' {
 			return d.unescape(start, i)
@@ -308,4 +349,68 @@ func (d *decoder) str() (string, error) {
 		i++
 	}
 	return "", d.fail("unterminated string")
+}
+
+func (d *decoder) digits() bool {
+	start := d.i
+	for d.i < len(d.b) && d.b[d.i]-'0' <= 9 {
+		d.i++
+	}
+	return d.i > start
+}
+
+// Cache only within this document. An entry includes both quotes, so a
+// successful byte comparison proves the entire token was already validated.
+// Collisions just replace the hint. The returned string always owns its data.
+type recordCache struct {
+	misses  int
+	active  bool
+	compact bool
+	fields  [4]struct {
+		start, end int
+		value      string
+	}
+}
+
+func (d *decoder) fieldString(index int) (string, error) {
+	r := &d.records
+	e := &r.fields[index%len(r.fields)]
+	if e.end > e.start && bytes.HasPrefix(d.b[d.i:], d.b[e.start:e.end]) {
+		r.misses = 0
+		d.i += e.end - e.start
+		return e.value, nil
+	}
+	// Consecutive misses switch the rest of the document to compact storage.
+	r.misses++
+	if r.misses == len(r.fields) {
+		r.active = false
+		r.compact = true
+		return d.str()
+	}
+	start := d.i
+	s, err := d.str()
+	if err == nil {
+		e.start, e.end, e.value = start, d.i, s
+	}
+	return s, err
+}
+
+// Pack distinct plain strings into bounded blocks. Builder.String returns an
+// immutable prefix. Reset drops a full block without overwriting prior values.
+func (d *decoder) ownString(start, end int) string {
+	n := end - start
+	if !d.records.compact || n > 8<<10 || n == 0 {
+		return string(d.b[start:end])
+	}
+	if d.arena.Cap()-d.arena.Len() < n {
+		size := 16 << 10
+		if d.arena.Cap() == 0 && len(d.b) <= 16<<10 {
+			size = max(4096, n)
+		}
+		d.arena.Reset()
+		d.arena.Grow(min(size, len(d.b)-start))
+	}
+	at := d.arena.Len()
+	d.arena.Write(d.b[start:end])
+	return d.arena.String()[at:]
 }

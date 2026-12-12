@@ -20,6 +20,8 @@ type plan struct {
 	size      int
 	dynamic   bool
 	fixedKeys bool
+	stringMap bool
+	records   bool
 }
 
 type field struct {
@@ -88,6 +90,17 @@ func compile(t reflect.Type, seen map[reflect.Type]*plan) *plan {
 		p.size = 8
 	case reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+	case reflect.Float32, reflect.Float64:
+	case reflect.Map:
+		if t.Key() != reflect.TypeFor[string]() {
+			return nil
+		}
+		p.elem = compile(t.Elem(), seen)
+		if p.elem == nil {
+			return nil
+		}
+		p.stringMap = t == reflect.TypeFor[map[string]string]()
+		p.dynamic = true
 	case reflect.Pointer, reflect.Slice:
 		// Byte slices have base64 semantics. Named pointer types need special handling.
 		if p.kind == reflect.Slice && t.Elem().Kind() == reflect.Uint8 || p.kind == reflect.Pointer && t.Name() != "" {
@@ -98,6 +111,7 @@ func compile(t reflect.Type, seen map[reflect.Type]*plan) *plan {
 			return nil
 		}
 		p.dynamic = p.kind == reflect.Slice || p.elem.dynamic
+		p.records = p.elem.records || p.kind == reflect.Slice && p.elem.kind == reflect.Struct
 		p.size = p.elem.size
 	case reflect.Struct:
 		names := make(map[string]bool)
@@ -152,6 +166,7 @@ func compile(t reflect.Type, seen map[reflect.Type]*plan) *plan {
 			}
 			p.fields = append(p.fields, f)
 			p.dynamic = p.dynamic || f.value.dynamic
+			p.records = p.records || f.value.records
 			p.size = min(4096, p.size+len(f.prefix)+1+f.value.size)
 		}
 		p.fixedKeys = p.fixedKeys && len(p.fields) > 0

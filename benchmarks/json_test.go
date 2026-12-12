@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -124,6 +125,18 @@ func fixtures() []struct {
 	v    any
 	dst  func() any
 } {
+	varied := conversation()
+	for i := range varied.Messages {
+		m := &varied.Messages[i]
+		if i%2 != 0 {
+			m.Role = "assistant"
+		}
+		m.Content = "Turn " + strconv.Itoa(i) + ": " + m.Content + strings.Repeat(" detail", i%7)
+	}
+	longVaried := chat{Model: varied.Model, Stream: true, Messages: append([]message(nil), varied.Messages...)}
+	for i := range longVaried.Messages {
+		longVaried.Messages[i].Content = strings.Repeat(longVaried.Messages[i].Content, 20)
+	}
 	large := conversation()
 	for i := range large.Messages {
 		large.Messages[i].Content = strings.Repeat(large.Messages[i].Content, 24)
@@ -135,9 +148,11 @@ func fixtures() []struct {
 	}{
 		{"Small", payload{"42"}, func() any { return new(payload) }},
 		{"Chat", conversation(), func() any { return new(chat) }},
+		{"Varied", varied, func() any { return new(chat) }},
 		{"Multilingual", multilingual(), func() any { return new(chat) }},
 		{"Mixed", mixed{"model-1", 0.75, map[string]string{"zone": "east", "locale": "zh-CN", "agent": "example"}, 1024}, func() any { return new(mixed) }},
 		{"Large", large, func() any { return new(chat) }},
+		{"LargeVaried", longVaried, func() any { return new(chat) }},
 	}
 }
 

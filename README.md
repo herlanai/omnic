@@ -1,6 +1,12 @@
 # Omnic
 
-面向 OmniFlux 的 Go JSON 编解码包。主模块要求 Go 1.24 或更新版本，只依赖标准库。
+**English** · [简体中文](README.zh-CN.md)
+
+Omnic is a Go JSON codec for OmniFlux. The core module requires Go 1.24 or later and uses only the standard library.
+
+[Optimization results (in Chinese)](benchmarks/OPTIMIZATIONS.md) · [Compare Sonic, Omnic, Segment, and json-iterator (in Chinese)](benchmarks/COMPARISON.md) · [Benchmark medians (CSV)](benchmarks/results/medians.csv)
+
+## Quick start
 
 ```go
 import "github.com/herlanai/omnic"
@@ -15,31 +21,34 @@ func echo(body []byte, dst []byte) ([]byte, error) {
     if err := omnic.UnmarshalStrict(body, &in); err != nil {
         return dst, err
     }
-    // 如果端点只接受对象，可在这里拒绝值为 nil 的 in。
+    // Reject a nil input here if the endpoint requires an object.
     return omnic.Append(dst, in)
 }
 ```
 
-## 接口和内存所有权
+## API and buffer ownership
 
-- `Marshal(v)` 返回独立的字节切片，适用于 Reply 和 SSE。输出默认转义 HTML 字符，按键排序编码 map。
-- `Append(dst, v)` 从 `len(dst)` 开始追加，不写换行。容量足够时，常用结构体可复用原缓冲区。出错时返回原始 dst。
-- `Unmarshal(data, &v)` 读取一个完整 JSON 值，忽略未知结构体字段。
-- `UnmarshalStrict(data, &v)` 还会拒绝未知结构体字段和无效 UTF-8。两种解码都拒绝尾随的非空白内容，都允许重复键，按出现顺序处理。出错时目标可能已被部分写入，请丢弃该结果。
+- `Marshal(v)` returns an independent byte slice suitable for an OmniFlux Reply or a server-sent event. It escapes HTML characters and sorts map keys by default.
+- `Append(dst, v)` appends one JSON value at `len(dst)` without a newline. For common structs, it reuses the backing array when capacity permits. On error it returns the original `dst`.
+- `Unmarshal(data, &v)` reads one complete JSON value and ignores unknown struct fields.
+- `UnmarshalStrict(data, &v)` also rejects unknown struct fields and invalid UTF-8.
+- `UnmarshalStrictString(text, &v)` accepts an immutable Go string. The native decoder reads a read-only byte view and can return substrings. A short field can keep the entire input alive. Use the byte API for pooled request bodies.
 
-请求体大小限制由 HTTP 层负责。普通字符串不会引用调用方的输入缓冲区。含切片的类型在输入不超过 16 KiB 时可共享一次私有拷贝，大输入按字段复制。自定义解码方法需要自行遵守 Go 的输入所有权约定。
+All decoders reject trailing non-whitespace data and process duplicate keys in input order. Discard the destination on error because it may have been partially updated.
 
-## 并发和多进程
+Set request body limits in the HTTP layer. The byte APIs do not retain the caller's input buffer. Collections in documents up to 16 KiB can share a private copy. When records contain distinct values, the decoder packs short plain strings into blocks of at most 16 KiB. For repeated fields in arrays of structs, the decoder can reuse a previously decoded string after matching the entire quoted token. This cache never crosses request boundaries. Custom decoding methods must copy any input bytes they retain.
 
-### 在 OmniFlux 中并发调用
+## Concurrency and multiple processes
 
-每个请求直接调用 `UnmarshalStrict` 和 `Append` 即可。Go 调度器会把可运行的 goroutine 分配到多个系统线程上。Omnic 不修改进程的 `GOMAXPROCS`，也不会为单个请求创建后台工作协程。
+### Concurrent requests in OmniFlux
 
-- 同一份只读输入可以共享。每个并发调用需要独立的解码目标和可写缓冲区。响应写入完成后再把缓冲区放回池里。
-- 首次并发使用同一类型只构建一次类型信息。缓存槽被其他类型占用时，按完整类型从并发映射读取，避免来回改写同一缓存槽。类型信息在进程生命周期内保留，请避免根据不可信输入动态生成大量类型。
-- 自定义 JSON 方法访问的外部状态由调用方同步。
+Call `UnmarshalStrict` and `Append` directly in each request handler. Go schedules runnable goroutines across OS threads. Omnic leaves `GOMAXPROCS` unchanged and creates no background workers for individual requests.
 
-### 批量处理独立文档
+- Share read-only inputs freely. Give each concurrent call its own decode destination and writable buffer. Return a response buffer to the pool only after the write completes.
+- Omnic builds metadata once per type, even when several callers encounter it at the same time. If two types share a cache slot, Omnic looks up the full type in a concurrent map. Metadata stays in memory for the lifetime of the process, so avoid generating unbounded numbers of types from untrusted input.
+- Synchronize access to any shared state used by custom JSON methods.
+
+### Batches of independent documents
 
 ```go
 func roundTrip(ctx context.Context, inputs [][]byte) ([][]byte, error) {
@@ -51,13 +60,13 @@ func roundTrip(ctx context.Context, inputs [][]byte) ([][]byte, error) {
 }
 ```
 
-`MarshalBatch`、`UnmarshalBatch`、`UnmarshalBatchStrict` 并行处理多份独立的 JSON 文档，结果顺序与输入一致。最后一个参数限制单次调用的并发数，包含调用方自身。小于等于零时取当前 `GOMAXPROCS`。并发请求很多时，建议从每批 1 个工作协程开始，根据实测调节，避免每个请求同时用满 CPU。
+`MarshalBatch`, `UnmarshalBatch`, and `UnmarshalBatchStrict` process independent documents in parallel and preserve input order. The last argument limits workers per call, including the caller. Zero or a negative value selects the current `GOMAXPROCS`. When many requests already run concurrently, start with one worker per batch and measure before increasing the limit.
 
-任一文档失败时整批返回 nil 和 `*omnic.BatchError`。`Index` 是最靠前的失败项下标，从零开始，`errors.As` 可以取出原始错误。取消在文档之间生效。函数会等待已启动的工作结束，即使自定义方法触发 panic，也会先等待再在调用方重新抛出。批处理保留整批结果，大量数据可以分批送入。
+If any document fails, the batch returns `nil` and an `*omnic.BatchError`. Its `Index` identifies the earliest failing input, starting at zero. Use `errors.As` to inspect the underlying error. Workers check for cancellation between documents. The call waits for active workers to finish before returning or propagating a panic from a custom method to the caller. Split large workloads into smaller batches to limit memory use, since each batch retains all its results.
 
-### 通过管道在进程间传输
+### Streaming between processes
 
-每个进程独立持有类型信息和内存池。下面的工作进程通过标准输入输出收发 NDJSON，每行一份完整的 JSON 文档。
+Each process has its own type cache and buffer pool. The worker below reads and writes newline-delimited JSON (NDJSON), one document per line. Pass `os.Stdin` and `os.Stdout` to use standard streams.
 
 ```go
 func worker(r io.Reader, w io.Writer) error {
@@ -77,40 +86,46 @@ func worker(r io.Reader, w io.Writer) error {
 }
 ```
 
-同一进程内，多个 goroutine 可以共享同一个编码器或解码器。编码在锁外执行，写入按获取锁的顺序串行完成。写入失败后编码器停止写入。解码器逐行严格解码，单行上限默认 1 MiB，不含 LF 或 CRLF。格式错误后可继续读下一行，超限返回 `ErrLineTooLong` 并停止，读到末尾返回 `io.EOF`。
+Goroutines in one process can share a line encoder or decoder. The encoder prepares records concurrently and writes them in lock acquisition order. An I/O error stops further writes. The decoder reads one line at a time in strict mode. Its default limit is 1 MiB per line, excluding LF or CRLF. You can continue after a malformed line. An oversized line returns `omnic.ErrLineTooLong` and stops decoding. End of input returns `io.EOF`.
 
-每条管道使用一个写端编码器。不同进程应各自使用独立管道，由父进程分发和汇总。进程内的锁无法保护多个进程同时写入同一文件或管道。框架不自动启动进程，也不负责进程管理。实际父子进程双向通信见 [TestPipeRoundTrip](concurrency_test.go)。
+Use one encoder per pipe. Give each child process a separate pipe and let the parent distribute work and collect results. An in-process lock cannot coordinate writes from separate processes to the same file or pipe. The application manages the process lifecycle. See [TestPipeRoundTrip](concurrency_test.go) for a bidirectional parent-child example.
 
-## 实现范围
+## Implementation and coverage
 
-参考 [Segment v0.5.4 的 JSON 实现](https://github.com/segmentio/encoding/tree/v0.5.4/json)，独立实现类型缓存、结构体编解码和字符串扫描。
+Omnic implements its own type cache, struct codec, and string scanner, drawing on [Segment v0.5.4's JSON implementation](https://github.com/segmentio/encoding/tree/v0.5.4/json).
 
-- [plan.go](plan.go) 在第一次遇到类型时分析字段和标签。不可变的类型信息可并发读取。缓存槽发生冲突时按完整类型查找。
-- [encode.go](encode.go) 为固定字段结构体预先拼接字段前缀。含切片的值使用临时缓冲区，容量超过 64 KiB 时不回收进池。
-- [decode.go](decode.go) 按声明顺序尝试直接匹配键和冒号，乱序、转义键及大小写变体走通用匹配。
-- [string.go](string.go) 每次扫描 8 字节，遇到特殊字符时单独处理。[unescape.go](unescape.go) 处理 JSON 转义和 UTF-16 代理对。
+- [plan.go](plan.go) inspects fields and tags on first use. The resulting immutable metadata supports concurrent reads. Cache collisions fall back to a full type lookup.
+- [encode.go](encode.go) precomputes field prefixes for structs with a fixed set of keys. For large array elements it estimates the remaining output size, reserving at most 1 MiB extra per estimate. The scratch pool retains buffers up to 256 KiB. Larger results transfer their backing array to the caller.
+- [map.go](map.go) sorts string keys. It collects keys and values together for `map[string]string`, using stack storage for up to eight pairs.
+- [decode.go](decode.go) matches keys and colons directly when fields appear in declaration order. It uses a general lookup for reordered, escaped, or case-insensitive keys.
+- [string.go](string.go) scans eight bytes at a time and handles special characters separately. [unescape.go](unescape.go) handles JSON escapes and UTF-16 surrogate pairs.
 
-自研路径覆盖字符串、布尔、整数、指针、非字节切片和由它们组成的普通结构体，支持 `omitempty` 与 `omitzero`。遇到 map、浮点数、数组、接口、递归类型、匿名嵌入、`[]byte`、`json.Number`、`json.RawMessage`、`,string` 或自定义编解码方法时，整棵值交给 `encoding/json`。这些场景不适用下方的性能结论。错误类型和文本可能与标准库不同。
+The optimized path supports strings, booleans, integers, floats, pointers, non-byte slices, maps keyed by the built-in `string` type with supported values, and plain structs composed of those types. It honors `omitempty` and `omitzero`.
 
-## 复测
+Omnic delegates the entire value to `encoding/json` for other map types, arrays, interfaces, recursive types, embedded fields, `[]byte`, `json.Number`, `json.RawMessage`, the `,string` tag option, or custom codec methods. The performance results below do not apply to those cases. Error types and messages may differ from the standard library.
+
+## Tests and benchmarks
 
 ```sh
 go test -race ./...
 go vet ./...
 go test -fuzz=FuzzJSON -fuzztime=30s
+go test -fuzz=FuzzEnvelope -fuzztime=30s
 cd benchmarks
 go test -run '^$' -bench BenchmarkJSON -benchmem -benchtime=250ms -count=5
 ```
 
-[独立基准模块](benchmarks/json_test.go) 使用 OmniFlux 的 Small（11 字节）和 Chat（32 条消息，3988 字节）样本，另加含中文、引号、换行、HTML 和 emoji 的 Multilingual（8 条消息）。计时前校验编码结果和解码字段。各轮解码均新建目标，Append 则复用足够大的输出缓冲区。
+The tables below and the [five-sample comparison (in Chinese)](benchmarks/COMPARISON.md) record the earlier baseline. See the [latest measurements (in Chinese)](benchmarks/OPTIMIZATIONS.md) for the new map and float paths, large responses, and concurrent decoding of both repeated and distinct messages.
 
-Strict 对照 OmniFlux 的请求处理方式。Segment 使用 UTF-8 校验、`DisallowUnknownFields`、剩余输入检查和小请求的 `bytes.Clone` 加 `DontCopyString`。Decode 直接比较两个包的默认 `Unmarshal`。所有数据为预热后单协程编解码耗时，不包括 HTTP 读写。
+The [separate benchmark module](benchmarks/json_test.go) uses OmniFlux's Small (11 bytes) and Chat (32 messages, 3,988 bytes) fixtures. Multilingual contains eight messages with Chinese text, quotes, line breaks, HTML, and emoji. Benchmarks verify encoded bytes and decoded fields before timing. Each decode uses a fresh destination. Append reuses a buffer with sufficient capacity.
 
-### 实测中位数
+Strict follows OmniFlux request handling. Segment validates UTF-8 through the benchmark wrapper, rejects unknown fields with `DisallowUnknownFields`, and checks for unconsumed input. For small requests, the wrapper combines `bytes.Clone` with `DontCopyString`. The Decode rows here compare the default `Unmarshal` functions of Omnic and Segment. These single-goroutine measurements exclude warmup and HTTP I/O.
 
-Apple M2 Max，darwin/arm64，Go 1.27.5，每组 5 次，单位 ns/op，越低越好。倍率为 Segment 耗时除以 Omnic 耗时。表中空白项未测试。
+### Median time per operation
 
-| 样本 | 操作 | Omnic | Segment v0.5.4 | 倍率 | jsoniter v1.1.12 | Sonic v1.16.0 | 标准库 |
+Apple M2 Max, darwin/arm64, Go 1.27.5. Each time is the median of five runs in ns/op. Lower is better. Speedup is Segment time divided by Omnic time. Blank cells indicate combinations omitted from this run.
+
+| Sample | Operation | Omnic | Segment v0.5.4 | Speedup | jsoniter v1.1.12 | Sonic v1.16.0 | Go stdlib |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Small | Encode | 24.31 | 35.32 | 1.45× | 49.58 | 234.5 | 137.7 |
 | Small | Strict | 43.76 | 62.2 | 1.42× | 86.71 | 220.9 | 406.5 |
@@ -125,17 +140,19 @@ Apple M2 Max，darwin/arm64，Go 1.27.5，每组 5 次，单位 ns/op，越低�
 | Multilingual | Decode | 1893 | 3714 | 1.96× |  |  |  |
 | Multilingual | Append | 1142 | 1216 | 1.06× |  |  |  |
 
-Small 的 Append 相差 0.07 ns，视为持平。Chat 严格解码每次分配 4 次、5328 字节，Segment 对应为 5 次、6576 字节。较少的分配次数不保证使用更少的内存，例如 Multilingual 默认解码每次分配 2128 字节，Segment 为 1176 字节。
+The 0.07 ns difference for Small Append is effectively a tie. Strict Chat decoding used 4 allocations and 5,328 bytes per operation with Omnic, compared with 5 allocations and 6,576 bytes with Segment. Fewer allocations can still mean more bytes. For example, default Multilingual decoding allocated 2,128 bytes with Omnic and 1,176 bytes with Segment.
 
-这些结果只反映该机器上的三个样本，未达到 100 倍。字段顺序、转义密度、目标类型、Go 版本和 CPU 都可能改变结果。
+These three samples on this machine did not show a 100× speedup. Field order, escape frequency, destination type, Go version, and CPU can all change the results.
 
-### 并发吞吐量
+### Concurrent throughput
 
-在同一台 Apple M2 Max 上使用 Go 1.27.5 和 Segment v0.5.4。每组取 5 次吞吐量中位数，越高越好。倍率为 Omnic 吞吐量除以 Segment 吞吐量。每个进程启动其 `GOMAXPROCS` 8 倍的工作协程。表中的 1×12 和 4×3 都有 96 个工作协程，均由 Go 调度到系统线程，未固定线程或绑定 CPU。
+The same Apple M2 Max ran Go 1.27.5 and Segment v0.5.4. Throughput is the median of five runs in millions of documents per second. Higher is better. Speedup is Omnic throughput divided by Segment throughput.
 
-[单进程基准](benchmarks/parallel_test.go) 使用 `RunParallel`。Append 为每个协程单独预分配输出，Encode 每次返回独立切片，Strict 每次使用新目标。[多进程基准](benchmarks/process_test.go) 启动 4 个独立进程，预热并检查结果后，用管道同时释放各子进程，按总完成量和实际经过时间计算。该测试不含进程启动、关闭或逐条 IPC 传输耗时。两个基准均直接调用单条接口，不包含批处理调度开销。
+Each process runs eight workers per unit of `GOMAXPROCS`. Both 1×12 and 4×3 use 96 worker goroutines. Go schedules them across OS threads without thread pinning or CPU affinity.
 
-| 样本 | 操作 | 进程 × GOMAXPROCS | Omnic 百万份/秒 | Segment 百万份/秒 | 倍率 |
+The [single-process benchmark](benchmarks/parallel_test.go) uses `RunParallel`. Append preallocates a separate buffer per goroutine, Encode returns a fresh slice per call, and Strict decodes into a fresh destination. The [multiprocess benchmark](benchmarks/process_test.go) starts four processes, checks results, and warms up each process before releasing them together through a pipe. It divides the total number of completed operations by elapsed wall time. It excludes startup, shutdown, and per-document IPC. Both benchmarks call the single-document API directly and exclude batch scheduling overhead.
+
+| Sample | Operation | Processes × GOMAXPROCS | Omnic (M docs/s) | Segment (M docs/s) | Speedup |
 |---|---|---:|---:|---:|---:|
 | Chat | Append | 1×1 | 0.759 | 0.633 | 1.20× |
 | Chat | Append | 1×4 | 3.001 | 2.501 | 1.20× |
@@ -155,9 +172,11 @@ Small 的 Append 相差 0.07 ns，视为持平。Chat 严格解码每次分配 4
 | Small | Encode | 1×12 | 122.534 | 84.818 | 1.44× |
 | Small | Strict | 1×12 | 78.989 | 52.493 | 1.50× |
 
-在 1×12 下，Chat 和 Multilingual 的独立切片编码差距约为 1% 或更小，视为持平。Chat 的 Append 和严格解码分别领先约 20% 和 26%。同一进程内将并行度从 4 提高至 12，Chat 的 Append 吞吐继续上升，独立切片编码和严格解码吞吐则下降。对 OmniFlux 的响应热路径，推荐每个请求独占缓冲区并使用 Append。选取进程数时还需实测内存占用与实际传输成本。
+At 1×12, Encode throughput for Chat and Multilingual differed by about 1% or less between the two codecs. Omnic led by about 20% on Chat Append and 26% on Chat Strict. Raising single-process parallelism from 4 to 12 increased Chat Append throughput while Encode and Strict throughput dropped.
 
-在 `benchmarks` 目录中运行以下命令复测。多进程测试只统计吞吐量，父进程的内存分配计数不代表子进程总量。
+For frequently used OmniFlux response handlers, use `Append` with a separate buffer per request. Measure memory use and transport costs before choosing a process count.
+
+Run these commands from `benchmarks`. The multiprocess benchmark reports throughput only. The parent's allocation counts do not include child heaps.
 
 ```sh
 go test -run '^$' -bench BenchmarkParallel -cpu=1,4,12 -count=5 -benchtime=200ms

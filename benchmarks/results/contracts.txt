@@ -1,0 +1,46 @@
+=== RUN   TestContracts
+    contract_test.go:14: Sonic native implementation = true
+    contract_test.go:20: Small 11 bytes
+    contract_test.go:20: Chat 3988 bytes
+    contract_test.go:20: Multilingual 1021 bytes
+    contract_test.go:20: Mixed 113 bytes
+    contract_test.go:20: Large 73172 bytes
+    contract_test.go:35: Omnic nested_unknown true
+    contract_test.go:35: Omnic trailing true
+    contract_test.go:35: Omnic nul true
+    contract_test.go:35: Omnic utf8 true
+    contract_test.go:35: Omnic comma true
+    contract_test.go:35: Omnic escaped_key_and_owned true
+    contract_test.go:35: Omnic number_and_raw true
+    contract_test.go:35: Omnic omitzero true
+    contract_test.go:35: Omnic sort_html true
+    contract_test.go:35: Segment nested_unknown true
+    contract_test.go:35: Segment trailing true
+    contract_test.go:35: Segment nul true
+    contract_test.go:35: Segment utf8 true
+    contract_test.go:35: Segment comma true
+    contract_test.go:35: Segment escaped_key_and_owned true
+    contract_test.go:35: Segment number_and_raw true
+    contract_test.go:35: Segment omitzero false
+    contract_test.go:35: Segment sort_html true
+    contract_test.go:35: Jsoniter nested_unknown true
+    contract_test.go:35: Jsoniter trailing true
+    contract_test.go:35: Jsoniter nul false
+    contract_test.go:35: Jsoniter utf8 true
+    contract_test.go:35: Jsoniter comma true
+    contract_test.go:35: Jsoniter escaped_key_and_owned true
+    contract_test.go:35: Jsoniter number_and_raw true
+    contract_test.go:35: Jsoniter omitzero false
+    contract_test.go:35: Jsoniter sort_html true
+    contract_test.go:35: Sonic nested_unknown true
+    contract_test.go:35: Sonic trailing true
+    contract_test.go:35: Sonic nul true
+    contract_test.go:35: Sonic utf8 true
+    contract_test.go:35: Sonic comma true
+    contract_test.go:35: Sonic escaped_key_and_owned true
+    contract_test.go:35: Sonic number_and_raw true
+    contract_test.go:35: Sonic omitzero true
+    contract_test.go:35: Sonic sort_html true
+--- PASS: TestContracts (0.00s)
+PASS
+ok  	github.com/herlanai/omnic/benchmarks	0.137s
