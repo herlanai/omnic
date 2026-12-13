@@ -9,7 +9,7 @@ import (
 )
 
 // TestContracts records observable differences for the selected configurations.
-// Only Omnic is under test here. The other libraries serve as comparison data.
+// Only Omnison is under test here. The other libraries serve as comparison data.
 func TestContracts(t *testing.T) {
 	t.Logf("Sonic native implementation = %v", sonic.APIKind == sonic.UseSonicJSON)
 	for _, tc := range fixtures() {
@@ -33,8 +33,8 @@ func TestContracts(t *testing.T) {
 		}
 		check := func(label string, ok bool) {
 			t.Logf("%s %s %t", c.name, label, ok)
-			if c.name == "Omnic" && !ok {
-				t.Errorf("Omnic failed %s", label)
+			if c.name == "Omnison" && !ok {
+				t.Errorf("Omnison failed %s", label)
 			}
 		}
 		check("nested_unknown", c.decode([]byte(`{"messages":[{"unknown":1}]}`), new(chat)) != nil)

@@ -1,15 +1,15 @@
-# Omnic
+# Omnison
 
 **English** · [简体中文](README.zh-CN.md)
 
-Omnic is a Go JSON codec for OmniFlux. The core module requires Go 1.24 or later and uses only the standard library.
+Omnison is a Go JSON codec for OmniFlux. The core module requires Go 1.24 or later and uses only the standard library.
 
-[Concurrent decoding vs Sonic (in Chinese)](benchmarks/SONIC.md) · [Encoding and decoding results (in Chinese)](benchmarks/OPTIMIZATIONS.md) · [Compare Sonic, Omnic, Segment, and json-iterator (in Chinese)](benchmarks/COMPARISON.md) · [Benchmark medians (CSV)](benchmarks/results/medians.csv)
+[Concurrent decoding vs Sonic (in Chinese)](benchmarks/SONIC.md) · [Encoding and decoding results (in Chinese)](benchmarks/OPTIMIZATIONS.md) · [Compare Sonic, Omnison, Segment, and json-iterator (in Chinese)](benchmarks/COMPARISON.md) · [Benchmark medians (CSV)](benchmarks/results/medians.csv)
 
 ## Quick start
 
 ```go
-import "github.com/herlanai/omnic"
+import "github.com/herlanai/omnison"
 
 type Input struct {
     Model  string `json:"model"`
@@ -18,11 +18,11 @@ type Input struct {
 
 func echo(body []byte, dst []byte) ([]byte, error) {
     var in *Input
-    if err := omnic.UnmarshalStrict(body, &in); err != nil {
+    if err := omnison.UnmarshalStrict(body, &in); err != nil {
         return dst, err
     }
     // Reject a nil input here if the endpoint requires an object.
-    return omnic.Append(dst, in)
+    return omnison.Append(dst, in)
 }
 ```
 
@@ -42,27 +42,27 @@ Set request body limits in the HTTP layer. The byte APIs do not retain the calle
 
 ### Concurrent requests in OmniFlux
 
-Call `UnmarshalStrict` and `Append` directly in each request handler. Go schedules runnable goroutines across OS threads. Omnic leaves `GOMAXPROCS` unchanged and creates no background workers for individual requests.
+Call `UnmarshalStrict` and `Append` directly in each request handler. Go schedules runnable goroutines across OS threads. Omnison leaves `GOMAXPROCS` unchanged and creates no background workers for individual requests.
 
 - Share read-only inputs freely. Give each concurrent call its own decode destination and writable buffer. Return a response buffer to the pool only after the write completes.
-- Omnic builds metadata once per type, even when several callers encounter it at the same time. If two types share a cache slot, Omnic looks up the full type in a concurrent map. Metadata stays in memory for the lifetime of the process, so avoid generating unbounded numbers of types from untrusted input.
+- Omnison builds metadata once per type, even when several callers encounter it at the same time. If two types share a cache slot, Omnison looks up the full type in a concurrent map. Metadata stays in memory for the lifetime of the process, so avoid generating unbounded numbers of types from untrusted input.
 - Synchronize access to any shared state used by custom JSON methods.
 
 ### Batches of independent documents
 
 ```go
 func roundTrip(ctx context.Context, inputs [][]byte) ([][]byte, error) {
-    values, err := omnic.UnmarshalBatchStrict[Input](ctx, inputs, 4)
+    values, err := omnison.UnmarshalBatchStrict[Input](ctx, inputs, 4)
     if err != nil {
         return nil, err
     }
-    return omnic.MarshalBatch(ctx, values, 4)
+    return omnison.MarshalBatch(ctx, values, 4)
 }
 ```
 
 `MarshalBatch`, `UnmarshalBatch`, and `UnmarshalBatchStrict` process independent documents in parallel and preserve input order. The last argument limits workers per call, including the caller. Zero or a negative value selects the current `GOMAXPROCS`. When many requests already run concurrently, start with one worker per batch and measure before increasing the limit.
 
-If any document fails, the batch returns `nil` and an `*omnic.BatchError`. Its `Index` identifies the earliest failing input, starting at zero. Use `errors.As` to inspect the underlying error. Workers check for cancellation between documents. The call waits for active workers to finish before returning or propagating a panic from a custom method to the caller. Split large workloads into smaller batches to limit memory use, since each batch retains all its results.
+If any document fails, the batch returns `nil` and an `*omnison.BatchError`. Its `Index` identifies the earliest failing input, starting at zero. Use `errors.As` to inspect the underlying error. Workers check for cancellation between documents. The call waits for active workers to finish before returning or propagating a panic from a custom method to the caller. Split large workloads into smaller batches to limit memory use, since each batch retains all its results.
 
 ### Streaming between processes
 
@@ -70,8 +70,8 @@ Each process has its own type cache and buffer pool. The worker below reads and 
 
 ```go
 func worker(r io.Reader, w io.Writer) error {
-    dec := omnic.NewLineDecoder(r, 1<<20)
-    enc := omnic.NewLineEncoder(w)
+    dec := omnison.NewLineDecoder(r, 1<<20)
+    enc := omnison.NewLineEncoder(w)
     for {
         var in Input
         if err := dec.Decode(&in); err == io.EOF {
@@ -86,13 +86,13 @@ func worker(r io.Reader, w io.Writer) error {
 }
 ```
 
-Goroutines in one process can share a line encoder or decoder. The encoder prepares records concurrently and writes them in lock acquisition order. An I/O error stops further writes. The decoder reads one line at a time in strict mode. Its default limit is 1 MiB per line, excluding LF or CRLF. You can continue after a malformed line. An oversized line returns `omnic.ErrLineTooLong` and stops decoding. End of input returns `io.EOF`.
+Goroutines in one process can share a line encoder or decoder. The encoder prepares records concurrently and writes them in lock acquisition order. An I/O error stops further writes. The decoder reads one line at a time in strict mode. Its default limit is 1 MiB per line, excluding LF or CRLF. You can continue after a malformed line. An oversized line returns `omnison.ErrLineTooLong` and stops decoding. End of input returns `io.EOF`.
 
 Use one encoder per pipe. Give each child process a separate pipe and let the parent distribute work and collect results. An in-process lock cannot coordinate writes from separate processes to the same file or pipe. The application manages the process lifecycle. See [TestPipeRoundTrip](concurrency_test.go) for a bidirectional parent-child example.
 
 ## Implementation and coverage
 
-Omnic implements its own type cache, struct codec, and string scanner, drawing on [Segment v0.5.4's JSON implementation](https://github.com/segmentio/encoding/tree/v0.5.4/json).
+Omnison implements its own type cache, struct codec, and string scanner, drawing on [Segment v0.5.4's JSON implementation](https://github.com/segmentio/encoding/tree/v0.5.4/json).
 
 - [plan.go](plan.go) inspects fields and tags on first use. The resulting immutable metadata supports concurrent reads. Cache collisions fall back to a full type lookup.
 - [encode.go](encode.go) precomputes field prefixes for structs with a fixed set of keys. For large array elements it estimates the remaining output size, reserving at most 1 MiB extra per estimate. The scratch pool retains buffers up to 256 KiB. Larger results transfer their backing array to the caller.
@@ -104,7 +104,7 @@ Omnic implements its own type cache, struct codec, and string scanner, drawing o
 
 The optimized path supports strings, booleans, integers, floats, pointers, non-byte slices, maps keyed by the built-in `string` type with supported values, and plain structs composed of those types. It honors `omitempty` and `omitzero`.
 
-Omnic delegates the entire value to `encoding/json` for other map types, arrays, interfaces, recursive types, embedded fields, `[]byte`, `json.Number`, `json.RawMessage`, the `,string` tag option, or custom codec methods. The performance results below do not apply to those cases. Error types and messages may differ from the standard library.
+Omnison delegates the entire value to `encoding/json` for other map types, arrays, interfaces, recursive types, embedded fields, `[]byte`, `json.Number`, `json.RawMessage`, the `,string` tag option, or custom codec methods. The performance results below do not apply to those cases. Error types and messages may differ from the standard library.
 
 ## Tests and benchmarks
 
@@ -126,13 +126,13 @@ The tables below and the [five-sample comparison (in Chinese)](benchmarks/COMPAR
 
 The [separate benchmark module](benchmarks/json_test.go) uses OmniFlux's Small (11 bytes) and Chat (32 messages, 3,988 bytes) fixtures. Multilingual contains eight messages with Chinese text, quotes, line breaks, HTML, and emoji. Benchmarks verify encoded bytes and decoded fields before timing. Each decode uses a fresh destination. Append reuses a buffer with sufficient capacity.
 
-Strict follows OmniFlux request handling. Segment validates UTF-8 through the benchmark wrapper, rejects unknown fields with `DisallowUnknownFields`, and checks for unconsumed input. For small requests, the wrapper combines `bytes.Clone` with `DontCopyString`. The Decode rows here compare the default `Unmarshal` functions of Omnic and Segment. These single-goroutine measurements exclude warmup and HTTP I/O.
+Strict follows OmniFlux request handling. Segment validates UTF-8 through the benchmark wrapper, rejects unknown fields with `DisallowUnknownFields`, and checks for unconsumed input. For small requests, the wrapper combines `bytes.Clone` with `DontCopyString`. The Decode rows here compare the default `Unmarshal` functions of Omnison and Segment. These single-goroutine measurements exclude warmup and HTTP I/O.
 
 ### Median time per operation
 
-Apple M2 Max, darwin/arm64, Go 1.27.5. Each time is the median of five runs in ns/op. Lower is better. Speedup is Segment time divided by Omnic time. Blank cells indicate combinations omitted from this run.
+Apple M2 Max, darwin/arm64, Go 1.27.5. Each time is the median of five runs in ns/op. Lower is better. Speedup is Segment time divided by Omnison time. Blank cells indicate combinations omitted from this run.
 
-| Sample | Operation | Omnic | Segment v0.5.4 | Speedup | jsoniter v1.1.12 | Sonic v1.16.0 | Go stdlib |
+| Sample | Operation | Omnison | Segment v0.5.4 | Speedup | jsoniter v1.1.12 | Sonic v1.16.0 | Go stdlib |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Small | Encode | 24.31 | 35.32 | 1.45× | 49.58 | 234.5 | 137.7 |
 | Small | Strict | 43.76 | 62.2 | 1.42× | 86.71 | 220.9 | 406.5 |
@@ -147,19 +147,19 @@ Apple M2 Max, darwin/arm64, Go 1.27.5. Each time is the median of five runs in n
 | Multilingual | Decode | 1893 | 3714 | 1.96× |  |  |  |
 | Multilingual | Append | 1142 | 1216 | 1.06× |  |  |  |
 
-The 0.07 ns difference for Small Append is effectively a tie. Strict Chat decoding used 4 allocations and 5,328 bytes per operation with Omnic, compared with 5 allocations and 6,576 bytes with Segment. Fewer allocations can still mean more bytes. For example, default Multilingual decoding allocated 2,128 bytes with Omnic and 1,176 bytes with Segment.
+The 0.07 ns difference for Small Append is effectively a tie. Strict Chat decoding used 4 allocations and 5,328 bytes per operation with Omnison, compared with 5 allocations and 6,576 bytes with Segment. Fewer allocations can still mean more bytes. For example, default Multilingual decoding allocated 2,128 bytes with Omnison and 1,176 bytes with Segment.
 
 These three samples on this machine did not show a 100× speedup. Field order, escape frequency, destination type, Go version, and CPU can all change the results.
 
 ### Concurrent throughput
 
-The same Apple M2 Max ran Go 1.27.5 and Segment v0.5.4. Throughput is the median of five runs in millions of documents per second. Higher is better. Speedup is Omnic throughput divided by Segment throughput.
+The same Apple M2 Max ran Go 1.27.5 and Segment v0.5.4. Throughput is the median of five runs in millions of documents per second. Higher is better. Speedup is Omnison throughput divided by Segment throughput.
 
 Each process runs eight workers per unit of `GOMAXPROCS`. Both 1×12 and 4×3 use 96 worker goroutines. Go schedules them across OS threads without thread pinning or CPU affinity.
 
 The [single-process benchmark](benchmarks/parallel_test.go) uses `RunParallel`. Append preallocates a separate buffer per goroutine, Encode returns a fresh slice per call, and Strict decodes into a fresh destination. The [multiprocess benchmark](benchmarks/process_test.go) starts four processes, checks results, and warms up each process before releasing them together through a pipe. It divides the total number of completed operations by elapsed wall time. It excludes startup, shutdown, and per-document IPC. Both benchmarks call the single-document API directly and exclude batch scheduling overhead.
 
-| Sample | Operation | Processes × GOMAXPROCS | Omnic (M docs/s) | Segment (M docs/s) | Speedup |
+| Sample | Operation | Processes × GOMAXPROCS | Omnison (M docs/s) | Segment (M docs/s) | Speedup |
 |---|---|---:|---:|---:|---:|
 | Chat | Append | 1×1 | 0.759 | 0.633 | 1.20× |
 | Chat | Append | 1×4 | 3.001 | 2.501 | 1.20× |
@@ -179,7 +179,7 @@ The [single-process benchmark](benchmarks/parallel_test.go) uses `RunParallel`. 
 | Small | Encode | 1×12 | 122.534 | 84.818 | 1.44× |
 | Small | Strict | 1×12 | 78.989 | 52.493 | 1.50× |
 
-At 1×12, Encode throughput for Chat and Multilingual differed by about 1% or less between the two codecs. Omnic led by about 20% on Chat Append and 26% on Chat Strict. Raising single-process parallelism from 4 to 12 increased Chat Append throughput while Encode and Strict throughput dropped.
+At 1×12, Encode throughput for Chat and Multilingual differed by about 1% or less between the two codecs. Omnison led by about 20% on Chat Append and 26% on Chat Strict. Raising single-process parallelism from 4 to 12 increased Chat Append throughput while Encode and Strict throughput dropped.
 
 For frequently used OmniFlux response handlers, use `Append` with a separate buffer per request. Measure memory use and transport costs before choosing a process count.
 

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/herlanai/omnic"
+	"github.com/herlanai/omnison"
 )
 
 // BenchmarkAdaptive covers the size boundaries and inputs that require the
@@ -56,14 +56,14 @@ func benchStrict(b *testing.B, wire []byte, dst func() any) {
 	if err := json.Unmarshal(wire, want); err != nil {
 		b.Fatal(err)
 	}
-	if err := omnic.UnmarshalStrict(wire, got); err != nil || !reflect.DeepEqual(got, want) {
+	if err := omnison.UnmarshalStrict(wire, got); err != nil || !reflect.DeepEqual(got, want) {
 		b.Fatalf("decoded %v, %v, want %v", got, err, want)
 	}
 	b.ReportAllocs()
 	b.SetBytes(int64(len(wire)))
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if err := omnic.UnmarshalStrict(wire, dst()); err != nil {
+		if err := omnison.UnmarshalStrict(wire, dst()); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -76,7 +76,7 @@ func BenchmarkSmallMapParallel(b *testing.B) {
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
 			var m map[string]string
-			if err := omnic.UnmarshalStrict(raw, &m); err != nil {
+			if err := omnison.UnmarshalStrict(raw, &m); err != nil {
 				b.Error(err)
 				return
 			}

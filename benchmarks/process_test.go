@@ -20,7 +20,7 @@ import (
 // not measure child heaps; use BenchmarkParallel for allocation comparisons.
 func BenchmarkProcesses(b *testing.B) {
 	for _, op := range []string{"Encode", "Strict"} {
-		for _, name := range []string{"Omnic", "Segment", "Sonic", "Jsoniter"} {
+		for _, name := range []string{"Omnison", "Segment", "Sonic", "Jsoniter"} {
 			b.Run("Chat/"+op+"/"+name, func(b *testing.B) {
 				b.StopTimer()
 				const count = 4
@@ -44,7 +44,7 @@ func BenchmarkProcesses(b *testing.B) {
 						n++
 					}
 					cmd := exec.Command(exe, "-test.run=^TestCodecProcess$")
-					cmd.Env = append(os.Environ(), fmt.Sprintf("OMNIC_BENCH_CHILD=%s %s %d %d", name, op, n, per))
+					cmd.Env = append(os.Environ(), fmt.Sprintf("OMNISON_BENCH_CHILD=%s %s %d %d", name, op, n, per))
 					cmd.Stdin = gate
 					cmd.Stderr = os.Stderr
 					out, err := cmd.StdoutPipe()
@@ -91,7 +91,7 @@ func BenchmarkProcesses(b *testing.B) {
 }
 
 func TestCodecProcess(t *testing.T) {
-	args := os.Getenv("OMNIC_BENCH_CHILD")
+	args := os.Getenv("OMNISON_BENCH_CHILD")
 	if args == "" {
 		t.Skip("subprocess helper")
 	}

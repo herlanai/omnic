@@ -1,4 +1,4 @@
-package omnic
+package omnison
 
 import (
 	"bufio"
@@ -47,7 +47,7 @@ func (e *LineEncoder) write(b []byte) error {
 }
 
 // ErrLineTooLong ends decoding when a record exceeds the configured limit.
-var ErrLineTooLong = errors.New("omnic: JSON line exceeds size limit")
+var ErrLineTooLong = errors.New("omnison: JSON line exceeds size limit")
 
 // LineDecoder reads newline-delimited JSON. Decode calls on one decoder are
 // serialized, including custom decoding methods. Do not reenter the decoder.

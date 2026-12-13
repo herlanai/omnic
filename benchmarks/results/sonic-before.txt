@@ -1,95 +1,95 @@
 goos: darwin
 goarch: arm64
-pkg: github.com/herlanai/omnic/benchmarks
+pkg: github.com/herlanai/omnison/benchmarks
 cpu: Apple M2 Max
-BenchmarkParallel/Small/Strict/Omnic-12         	17496060	        13.76 ns/op	 799.58 MB/s	      18 B/op	       2 allocs/op
-BenchmarkParallel/Chat/Strict/Omnic-12          	  435051	       555.9 ns/op	7173.82 MB/s	    1348 B/op	       6 allocs/op
-BenchmarkParallel/Varied/Strict/Omnic-12        	  120013	      2042 ns/op	2436.91 MB/s	    5460 B/op	       7 allocs/op
-BenchmarkParallel/Multilingual/Strict/Omnic-12  	 1000000	       214.9 ns/op	4750.01 MB/s	     448 B/op	       6 allocs/op
-BenchmarkParallel/Mixed/Strict/Omnic-12         	 1302897	       186.4 ns/op	 606.15 MB/s	     512 B/op	       4 allocs/op
-BenchmarkParallel/Large/Strict/Omnic-12         	  179617	      1187 ns/op	61650.21 MB/s	    3556 B/op	       6 allocs/op
-BenchmarkParallel/LargeVaried/Strict/Omnic-12   	   18092	     13214 ns/op	6007.42 MB/s	   87909 B/op	      12 allocs/op
-BenchmarkImmutable/Small/Strict/Omnic-12        	18686010	        11.16 ns/op	 985.91 MB/s	      16 B/op	       1 allocs/op
-BenchmarkImmutable/Chat/Strict/Omnic-12         	  420538	       561.5 ns/op	7102.75 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/Varied/Strict/Omnic-12       	  398248	       577.9 ns/op	8610.26 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/Multilingual/Strict/Omnic-12 	  427381	       511.0 ns/op	1998.02 MB/s	    1104 B/op	      11 allocs/op
-BenchmarkImmutable/Mixed/Strict/Omnic-12        	 1675882	       145.3 ns/op	 777.80 MB/s	     384 B/op	       3 allocs/op
-BenchmarkImmutable/Large/Strict/Omnic-12        	  136723	      1811 ns/op	40404.65 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/LargeVaried/Strict/Omnic-12  	  121849	      1904 ns/op	41695.87 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkParallel/Small/Strict/Omnison-12         	17496060	        13.76 ns/op	 799.58 MB/s	      18 B/op	       2 allocs/op
+BenchmarkParallel/Chat/Strict/Omnison-12          	  435051	       555.9 ns/op	7173.82 MB/s	    1348 B/op	       6 allocs/op
+BenchmarkParallel/Varied/Strict/Omnison-12        	  120013	      2042 ns/op	2436.91 MB/s	    5460 B/op	       7 allocs/op
+BenchmarkParallel/Multilingual/Strict/Omnison-12  	 1000000	       214.9 ns/op	4750.01 MB/s	     448 B/op	       6 allocs/op
+BenchmarkParallel/Mixed/Strict/Omnison-12         	 1302897	       186.4 ns/op	 606.15 MB/s	     512 B/op	       4 allocs/op
+BenchmarkParallel/Large/Strict/Omnison-12         	  179617	      1187 ns/op	61650.21 MB/s	    3556 B/op	       6 allocs/op
+BenchmarkParallel/LargeVaried/Strict/Omnison-12   	   18092	     13214 ns/op	6007.42 MB/s	   87909 B/op	      12 allocs/op
+BenchmarkImmutable/Small/Strict/Omnison-12        	18686010	        11.16 ns/op	 985.91 MB/s	      16 B/op	       1 allocs/op
+BenchmarkImmutable/Chat/Strict/Omnison-12         	  420538	       561.5 ns/op	7102.75 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/Varied/Strict/Omnison-12       	  398248	       577.9 ns/op	8610.26 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/Multilingual/Strict/Omnison-12 	  427381	       511.0 ns/op	1998.02 MB/s	    1104 B/op	      11 allocs/op
+BenchmarkImmutable/Mixed/Strict/Omnison-12        	 1675882	       145.3 ns/op	 777.80 MB/s	     384 B/op	       3 allocs/op
+BenchmarkImmutable/Large/Strict/Omnison-12        	  136723	      1811 ns/op	40404.65 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/LargeVaried/Strict/Omnison-12  	  121849	      1904 ns/op	41695.87 MB/s	    1232 B/op	       3 allocs/op
 PASS
 goos: darwin
 goarch: arm64
-pkg: github.com/herlanai/omnic/benchmarks
+pkg: github.com/herlanai/omnison/benchmarks
 cpu: Apple M2 Max
-BenchmarkParallel/Small/Strict/Omnic-12         	18990220	        13.24 ns/op	 830.91 MB/s	      18 B/op	       2 allocs/op
-BenchmarkParallel/Chat/Strict/Omnic-12          	  483915	       554.6 ns/op	7191.32 MB/s	    1348 B/op	       6 allocs/op
-BenchmarkParallel/Varied/Strict/Omnic-12        	  118682	      1984 ns/op	2508.28 MB/s	    5460 B/op	       7 allocs/op
-BenchmarkParallel/Multilingual/Strict/Omnic-12  	 1000000	       211.7 ns/op	4822.13 MB/s	     448 B/op	       6 allocs/op
-BenchmarkParallel/Mixed/Strict/Omnic-12         	 1328271	       180.3 ns/op	 626.81 MB/s	     512 B/op	       4 allocs/op
-BenchmarkParallel/Large/Strict/Omnic-12         	  170683	      1254 ns/op	58355.02 MB/s	    3556 B/op	       6 allocs/op
-BenchmarkParallel/LargeVaried/Strict/Omnic-12   	   17970	     13735 ns/op	5779.33 MB/s	   87909 B/op	      12 allocs/op
-BenchmarkImmutable/Small/Strict/Omnic-12        	20568784	        12.06 ns/op	 912.37 MB/s	      16 B/op	       1 allocs/op
-BenchmarkImmutable/Chat/Strict/Omnic-12         	  391761	       538.2 ns/op	7409.34 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/Varied/Strict/Omnic-12       	  413742	       578.9 ns/op	8596.19 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/Multilingual/Strict/Omnic-12 	  523284	       499.7 ns/op	2043.26 MB/s	    1104 B/op	      11 allocs/op
-BenchmarkImmutable/Mixed/Strict/Omnic-12        	 1744873	       140.0 ns/op	 807.39 MB/s	     384 B/op	       3 allocs/op
-BenchmarkImmutable/Large/Strict/Omnic-12        	  135374	      1811 ns/op	40401.82 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/LargeVaried/Strict/Omnic-12  	  113475	      1922 ns/op	41301.03 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkParallel/Small/Strict/Omnison-12         	18990220	        13.24 ns/op	 830.91 MB/s	      18 B/op	       2 allocs/op
+BenchmarkParallel/Chat/Strict/Omnison-12          	  483915	       554.6 ns/op	7191.32 MB/s	    1348 B/op	       6 allocs/op
+BenchmarkParallel/Varied/Strict/Omnison-12        	  118682	      1984 ns/op	2508.28 MB/s	    5460 B/op	       7 allocs/op
+BenchmarkParallel/Multilingual/Strict/Omnison-12  	 1000000	       211.7 ns/op	4822.13 MB/s	     448 B/op	       6 allocs/op
+BenchmarkParallel/Mixed/Strict/Omnison-12         	 1328271	       180.3 ns/op	 626.81 MB/s	     512 B/op	       4 allocs/op
+BenchmarkParallel/Large/Strict/Omnison-12         	  170683	      1254 ns/op	58355.02 MB/s	    3556 B/op	       6 allocs/op
+BenchmarkParallel/LargeVaried/Strict/Omnison-12   	   17970	     13735 ns/op	5779.33 MB/s	   87909 B/op	      12 allocs/op
+BenchmarkImmutable/Small/Strict/Omnison-12        	20568784	        12.06 ns/op	 912.37 MB/s	      16 B/op	       1 allocs/op
+BenchmarkImmutable/Chat/Strict/Omnison-12         	  391761	       538.2 ns/op	7409.34 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/Varied/Strict/Omnison-12       	  413742	       578.9 ns/op	8596.19 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/Multilingual/Strict/Omnison-12 	  523284	       499.7 ns/op	2043.26 MB/s	    1104 B/op	      11 allocs/op
+BenchmarkImmutable/Mixed/Strict/Omnison-12        	 1744873	       140.0 ns/op	 807.39 MB/s	     384 B/op	       3 allocs/op
+BenchmarkImmutable/Large/Strict/Omnison-12        	  135374	      1811 ns/op	40401.82 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/LargeVaried/Strict/Omnison-12  	  113475	      1922 ns/op	41301.03 MB/s	    1232 B/op	       3 allocs/op
 PASS
 goos: darwin
 goarch: arm64
-pkg: github.com/herlanai/omnic/benchmarks
+pkg: github.com/herlanai/omnison/benchmarks
 cpu: Apple M2 Max
-BenchmarkParallel/Small/Strict/Omnic-12         	21907470	        13.11 ns/op	 839.02 MB/s	      18 B/op	       2 allocs/op
-BenchmarkParallel/Chat/Strict/Omnic-12          	  432403	       560.9 ns/op	7109.97 MB/s	    1348 B/op	       6 allocs/op
-BenchmarkParallel/Varied/Strict/Omnic-12        	  132164	      1968 ns/op	2528.91 MB/s	    5460 B/op	       7 allocs/op
-BenchmarkParallel/Multilingual/Strict/Omnic-12  	 1000000	       210.2 ns/op	4856.88 MB/s	     448 B/op	       6 allocs/op
-BenchmarkParallel/Mixed/Strict/Omnic-12         	 1359303	       177.0 ns/op	 638.48 MB/s	     512 B/op	       4 allocs/op
-BenchmarkParallel/Large/Strict/Omnic-12         	  207924	      1226 ns/op	59672.22 MB/s	    3556 B/op	       6 allocs/op
-BenchmarkParallel/LargeVaried/Strict/Omnic-12   	   18024	     13824 ns/op	5742.21 MB/s	   87909 B/op	      12 allocs/op
-BenchmarkImmutable/Small/Strict/Omnic-12        	19168881	        11.23 ns/op	 979.17 MB/s	      16 B/op	       1 allocs/op
-BenchmarkImmutable/Chat/Strict/Omnic-12         	  439915	       532.3 ns/op	7491.48 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/Varied/Strict/Omnic-12       	  455829	       579.6 ns/op	8584.55 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/Multilingual/Strict/Omnic-12 	  463812	       517.1 ns/op	1974.53 MB/s	    1104 B/op	      11 allocs/op
-BenchmarkImmutable/Mixed/Strict/Omnic-12        	 1654477	       146.7 ns/op	 770.52 MB/s	     384 B/op	       3 allocs/op
-BenchmarkImmutable/Large/Strict/Omnic-12        	  137336	      1861 ns/op	39315.01 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/LargeVaried/Strict/Omnic-12  	  111668	      1933 ns/op	41056.82 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkParallel/Small/Strict/Omnison-12         	21907470	        13.11 ns/op	 839.02 MB/s	      18 B/op	       2 allocs/op
+BenchmarkParallel/Chat/Strict/Omnison-12          	  432403	       560.9 ns/op	7109.97 MB/s	    1348 B/op	       6 allocs/op
+BenchmarkParallel/Varied/Strict/Omnison-12        	  132164	      1968 ns/op	2528.91 MB/s	    5460 B/op	       7 allocs/op
+BenchmarkParallel/Multilingual/Strict/Omnison-12  	 1000000	       210.2 ns/op	4856.88 MB/s	     448 B/op	       6 allocs/op
+BenchmarkParallel/Mixed/Strict/Omnison-12         	 1359303	       177.0 ns/op	 638.48 MB/s	     512 B/op	       4 allocs/op
+BenchmarkParallel/Large/Strict/Omnison-12         	  207924	      1226 ns/op	59672.22 MB/s	    3556 B/op	       6 allocs/op
+BenchmarkParallel/LargeVaried/Strict/Omnison-12   	   18024	     13824 ns/op	5742.21 MB/s	   87909 B/op	      12 allocs/op
+BenchmarkImmutable/Small/Strict/Omnison-12        	19168881	        11.23 ns/op	 979.17 MB/s	      16 B/op	       1 allocs/op
+BenchmarkImmutable/Chat/Strict/Omnison-12         	  439915	       532.3 ns/op	7491.48 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/Varied/Strict/Omnison-12       	  455829	       579.6 ns/op	8584.55 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/Multilingual/Strict/Omnison-12 	  463812	       517.1 ns/op	1974.53 MB/s	    1104 B/op	      11 allocs/op
+BenchmarkImmutable/Mixed/Strict/Omnison-12        	 1654477	       146.7 ns/op	 770.52 MB/s	     384 B/op	       3 allocs/op
+BenchmarkImmutable/Large/Strict/Omnison-12        	  137336	      1861 ns/op	39315.01 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/LargeVaried/Strict/Omnison-12  	  111668	      1933 ns/op	41056.82 MB/s	    1232 B/op	       3 allocs/op
 PASS
 goos: darwin
 goarch: arm64
-pkg: github.com/herlanai/omnic/benchmarks
+pkg: github.com/herlanai/omnison/benchmarks
 cpu: Apple M2 Max
-BenchmarkParallel/Small/Strict/Omnic-12         	20579293	        13.10 ns/op	 839.96 MB/s	      18 B/op	       2 allocs/op
-BenchmarkParallel/Chat/Strict/Omnic-12          	  431709	       541.9 ns/op	7359.96 MB/s	    1348 B/op	       6 allocs/op
-BenchmarkParallel/Varied/Strict/Omnic-12        	  117604	      1968 ns/op	2528.47 MB/s	    5460 B/op	       7 allocs/op
-BenchmarkParallel/Multilingual/Strict/Omnic-12  	 1000000	       210.2 ns/op	4857.69 MB/s	     448 B/op	       6 allocs/op
-BenchmarkParallel/Mixed/Strict/Omnic-12         	 1284570	       181.8 ns/op	 621.58 MB/s	     512 B/op	       4 allocs/op
-BenchmarkParallel/Large/Strict/Omnic-12         	  186013	      1197 ns/op	61113.54 MB/s	    3556 B/op	       6 allocs/op
-BenchmarkParallel/LargeVaried/Strict/Omnic-12   	   17780	     13140 ns/op	6041.23 MB/s	   87909 B/op	      12 allocs/op
-BenchmarkImmutable/Small/Strict/Omnic-12        	22064568	        10.94 ns/op	1005.58 MB/s	      16 B/op	       1 allocs/op
-BenchmarkImmutable/Chat/Strict/Omnic-12         	  433534	       569.8 ns/op	6998.65 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/Varied/Strict/Omnic-12       	  375177	       584.6 ns/op	8511.45 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/Multilingual/Strict/Omnic-12 	  550263	       494.1 ns/op	2066.47 MB/s	    1104 B/op	      11 allocs/op
-BenchmarkImmutable/Mixed/Strict/Omnic-12        	 1747930	       136.9 ns/op	 825.49 MB/s	     384 B/op	       3 allocs/op
-BenchmarkImmutable/Large/Strict/Omnic-12        	  129987	      1777 ns/op	41178.67 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/LargeVaried/Strict/Omnic-12  	  110215	      1879 ns/op	42246.88 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkParallel/Small/Strict/Omnison-12         	20579293	        13.10 ns/op	 839.96 MB/s	      18 B/op	       2 allocs/op
+BenchmarkParallel/Chat/Strict/Omnison-12          	  431709	       541.9 ns/op	7359.96 MB/s	    1348 B/op	       6 allocs/op
+BenchmarkParallel/Varied/Strict/Omnison-12        	  117604	      1968 ns/op	2528.47 MB/s	    5460 B/op	       7 allocs/op
+BenchmarkParallel/Multilingual/Strict/Omnison-12  	 1000000	       210.2 ns/op	4857.69 MB/s	     448 B/op	       6 allocs/op
+BenchmarkParallel/Mixed/Strict/Omnison-12         	 1284570	       181.8 ns/op	 621.58 MB/s	     512 B/op	       4 allocs/op
+BenchmarkParallel/Large/Strict/Omnison-12         	  186013	      1197 ns/op	61113.54 MB/s	    3556 B/op	       6 allocs/op
+BenchmarkParallel/LargeVaried/Strict/Omnison-12   	   17780	     13140 ns/op	6041.23 MB/s	   87909 B/op	      12 allocs/op
+BenchmarkImmutable/Small/Strict/Omnison-12        	22064568	        10.94 ns/op	1005.58 MB/s	      16 B/op	       1 allocs/op
+BenchmarkImmutable/Chat/Strict/Omnison-12         	  433534	       569.8 ns/op	6998.65 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/Varied/Strict/Omnison-12       	  375177	       584.6 ns/op	8511.45 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/Multilingual/Strict/Omnison-12 	  550263	       494.1 ns/op	2066.47 MB/s	    1104 B/op	      11 allocs/op
+BenchmarkImmutable/Mixed/Strict/Omnison-12        	 1747930	       136.9 ns/op	 825.49 MB/s	     384 B/op	       3 allocs/op
+BenchmarkImmutable/Large/Strict/Omnison-12        	  129987	      1777 ns/op	41178.67 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/LargeVaried/Strict/Omnison-12  	  110215	      1879 ns/op	42246.88 MB/s	    1232 B/op	       3 allocs/op
 PASS
 goos: darwin
 goarch: arm64
-pkg: github.com/herlanai/omnic/benchmarks
+pkg: github.com/herlanai/omnison/benchmarks
 cpu: Apple M2 Max
-BenchmarkParallel/Small/Strict/Omnic-12         	16068872	        13.72 ns/op	 802.00 MB/s	      18 B/op	       2 allocs/op
-BenchmarkParallel/Chat/Strict/Omnic-12          	  422364	       543.8 ns/op	7333.11 MB/s	    1348 B/op	       6 allocs/op
-BenchmarkParallel/Varied/Strict/Omnic-12        	  131130	      1965 ns/op	2532.59 MB/s	    5460 B/op	       7 allocs/op
-BenchmarkParallel/Multilingual/Strict/Omnic-12  	 1000000	       208.7 ns/op	4891.08 MB/s	     448 B/op	       6 allocs/op
-BenchmarkParallel/Mixed/Strict/Omnic-12         	 1326627	       183.2 ns/op	 616.95 MB/s	     512 B/op	       4 allocs/op
-BenchmarkParallel/Large/Strict/Omnic-12         	  191306	      1227 ns/op	59633.62 MB/s	    3556 B/op	       6 allocs/op
-BenchmarkParallel/LargeVaried/Strict/Omnic-12   	   18391	     14036 ns/op	5655.45 MB/s	   87909 B/op	      12 allocs/op
-BenchmarkImmutable/Small/Strict/Omnic-12        	20856526	        11.41 ns/op	 963.76 MB/s	      16 B/op	       1 allocs/op
-BenchmarkImmutable/Chat/Strict/Omnic-12         	  485256	       762.9 ns/op	5227.55 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/Varied/Strict/Omnic-12       	  366574	       622.1 ns/op	7998.84 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/Multilingual/Strict/Omnic-12 	  403954	       496.4 ns/op	2056.90 MB/s	    1104 B/op	      11 allocs/op
-BenchmarkImmutable/Mixed/Strict/Omnic-12        	 1621968	       143.7 ns/op	 786.58 MB/s	     384 B/op	       3 allocs/op
-BenchmarkImmutable/Large/Strict/Omnic-12        	  121740	      1911 ns/op	38286.01 MB/s	    1232 B/op	       3 allocs/op
-BenchmarkImmutable/LargeVaried/Strict/Omnic-12  	  121040	      1950 ns/op	40716.61 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkParallel/Small/Strict/Omnison-12         	16068872	        13.72 ns/op	 802.00 MB/s	      18 B/op	       2 allocs/op
+BenchmarkParallel/Chat/Strict/Omnison-12          	  422364	       543.8 ns/op	7333.11 MB/s	    1348 B/op	       6 allocs/op
+BenchmarkParallel/Varied/Strict/Omnison-12        	  131130	      1965 ns/op	2532.59 MB/s	    5460 B/op	       7 allocs/op
+BenchmarkParallel/Multilingual/Strict/Omnison-12  	 1000000	       208.7 ns/op	4891.08 MB/s	     448 B/op	       6 allocs/op
+BenchmarkParallel/Mixed/Strict/Omnison-12         	 1326627	       183.2 ns/op	 616.95 MB/s	     512 B/op	       4 allocs/op
+BenchmarkParallel/Large/Strict/Omnison-12         	  191306	      1227 ns/op	59633.62 MB/s	    3556 B/op	       6 allocs/op
+BenchmarkParallel/LargeVaried/Strict/Omnison-12   	   18391	     14036 ns/op	5655.45 MB/s	   87909 B/op	      12 allocs/op
+BenchmarkImmutable/Small/Strict/Omnison-12        	20856526	        11.41 ns/op	 963.76 MB/s	      16 B/op	       1 allocs/op
+BenchmarkImmutable/Chat/Strict/Omnison-12         	  485256	       762.9 ns/op	5227.55 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/Varied/Strict/Omnison-12       	  366574	       622.1 ns/op	7998.84 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/Multilingual/Strict/Omnison-12 	  403954	       496.4 ns/op	2056.90 MB/s	    1104 B/op	      11 allocs/op
+BenchmarkImmutable/Mixed/Strict/Omnison-12        	 1621968	       143.7 ns/op	 786.58 MB/s	     384 B/op	       3 allocs/op
+BenchmarkImmutable/Large/Strict/Omnison-12        	  121740	      1911 ns/op	38286.01 MB/s	    1232 B/op	       3 allocs/op
+BenchmarkImmutable/LargeVaried/Strict/Omnison-12  	  121040	      1950 ns/op	40716.61 MB/s	    1232 B/op	       3 allocs/op
 PASS

@@ -1,15 +1,15 @@
-# Omnic
+# Omnison
 
 [English](README.md) · **简体中文**
 
-[高并发解码对比 Sonic](benchmarks/SONIC.md) · [编解码优化记录](benchmarks/OPTIMIZATIONS.md) · [查看 Sonic、Omnic、Segment 和 json-iterator 四框架对比报告](benchmarks/COMPARISON.md) · [下载五轮实测汇总 CSV](benchmarks/results/medians.csv)
+[高并发解码对比 Sonic](benchmarks/SONIC.md) · [编解码优化记录](benchmarks/OPTIMIZATIONS.md) · [查看 Sonic、Omnison、Segment 和 json-iterator 四框架对比报告](benchmarks/COMPARISON.md) · [下载五轮实测汇总 CSV](benchmarks/results/medians.csv)
 
 面向 OmniFlux 的 Go JSON 编解码包。主模块要求 Go 1.24 或更新版本，只依赖标准库。
 
 ## 快速开始
 
 ```go
-import "github.com/herlanai/omnic"
+import "github.com/herlanai/omnison"
 
 type Input struct {
     Model  string `json:"model"`
@@ -18,11 +18,11 @@ type Input struct {
 
 func echo(body []byte, dst []byte) ([]byte, error) {
     var in *Input
-    if err := omnic.UnmarshalStrict(body, &in); err != nil {
+    if err := omnison.UnmarshalStrict(body, &in); err != nil {
         return dst, err
     }
     // 如果端点只接受对象，可在这里拒绝值为 nil 的 in。
-    return omnic.Append(dst, in)
+    return omnison.Append(dst, in)
 }
 ```
 
@@ -42,7 +42,7 @@ func echo(body []byte, dst []byte) ([]byte, error) {
 
 ### 在 OmniFlux 中并发调用
 
-每个请求直接调用 `UnmarshalStrict` 和 `Append` 即可。Go 调度器会把可运行的 goroutine 分配到多个系统线程上。Omnic 不修改进程的 `GOMAXPROCS`，也不会为单个请求创建后台工作协程。
+每个请求直接调用 `UnmarshalStrict` 和 `Append` 即可。Go 调度器会把可运行的 goroutine 分配到多个系统线程上。Omnison 不修改进程的 `GOMAXPROCS`，也不会为单个请求创建后台工作协程。
 
 - 同一份只读输入可以共享。每个并发调用需要独立的解码目标和可写缓冲区。响应写入完成后再把缓冲区放回池里。
 - 首次并发使用同一类型只构建一次类型信息。缓存槽被其他类型占用时，按完整类型从并发映射读取，避免来回改写同一缓存槽。类型信息在进程生命周期内保留，请避免根据不可信输入动态生成大量类型。
@@ -52,17 +52,17 @@ func echo(body []byte, dst []byte) ([]byte, error) {
 
 ```go
 func roundTrip(ctx context.Context, inputs [][]byte) ([][]byte, error) {
-    values, err := omnic.UnmarshalBatchStrict[Input](ctx, inputs, 4)
+    values, err := omnison.UnmarshalBatchStrict[Input](ctx, inputs, 4)
     if err != nil {
         return nil, err
     }
-    return omnic.MarshalBatch(ctx, values, 4)
+    return omnison.MarshalBatch(ctx, values, 4)
 }
 ```
 
 `MarshalBatch`、`UnmarshalBatch`、`UnmarshalBatchStrict` 并行处理多份独立的 JSON 文档，结果顺序与输入一致。最后一个参数限制单次调用的并发数，包含调用方自身。小于等于零时取当前 `GOMAXPROCS`。并发请求很多时，建议从每批 1 个工作协程开始，根据实测调节，避免每个请求同时用满 CPU。
 
-任一文档失败时整批返回 nil 和 `*omnic.BatchError`。`Index` 是最靠前的失败项下标，从零开始，`errors.As` 可以取出原始错误。取消在文档之间生效。函数会等待已启动的工作结束，即使自定义方法触发 panic，也会先等待再在调用方重新抛出。批处理保留整批结果，大量数据可以分批送入。
+任一文档失败时整批返回 nil 和 `*omnison.BatchError`。`Index` 是最靠前的失败项下标，从零开始，`errors.As` 可以取出原始错误。取消在文档之间生效。函数会等待已启动的工作结束，即使自定义方法触发 panic，也会先等待再在调用方重新抛出。批处理保留整批结果，大量数据可以分批送入。
 
 ### 通过管道在进程间传输
 
@@ -70,8 +70,8 @@ func roundTrip(ctx context.Context, inputs [][]byte) ([][]byte, error) {
 
 ```go
 func worker(r io.Reader, w io.Writer) error {
-    dec := omnic.NewLineDecoder(r, 1<<20)
-    enc := omnic.NewLineEncoder(w)
+    dec := omnison.NewLineDecoder(r, 1<<20)
+    enc := omnison.NewLineEncoder(w)
     for {
         var in Input
         if err := dec.Decode(&in); err == io.EOF {
@@ -124,13 +124,13 @@ go test -run '^$' -bench BenchmarkJSON -benchmem -benchtime=250ms -count=5
 
 [独立基准模块](benchmarks/json_test.go) 使用 OmniFlux 的 Small（11 字节）和 Chat（32 条消息，3988 字节）样本，另加含中文、引号、换行、HTML 和 emoji 的 Multilingual（8 条消息）。计时前校验编码结果和解码字段。各轮解码均新建目标，Append 则复用足够大的输出缓冲区。
 
-Strict 对照 OmniFlux 的请求处理方式。Segment 使用 UTF-8 校验、`DisallowUnknownFields`、剩余输入检查和小请求的 `bytes.Clone` 加 `DontCopyString`。本表的 Decode 比较 Omnic 和 Segment 的默认 `Unmarshal`。所有数据为预热后单协程编解码耗时，不包括 HTTP 读写。
+Strict 对照 OmniFlux 的请求处理方式。Segment 使用 UTF-8 校验、`DisallowUnknownFields`、剩余输入检查和小请求的 `bytes.Clone` 加 `DontCopyString`。本表的 Decode 比较 Omnison 和 Segment 的默认 `Unmarshal`。所有数据为预热后单协程编解码耗时，不包括 HTTP 读写。
 
 ### 实测中位数
 
-Apple M2 Max，darwin/arm64，Go 1.27.5，每组 5 次，单位 ns/op，越低越好。倍率为 Segment 耗时除以 Omnic 耗时。表中空白项未测试。
+Apple M2 Max，darwin/arm64，Go 1.27.5，每组 5 次，单位 ns/op，越低越好。倍率为 Segment 耗时除以 Omnison 耗时。表中空白项未测试。
 
-| 样本 | 操作 | Omnic | Segment v0.5.4 | 倍率 | jsoniter v1.1.12 | Sonic v1.16.0 | 标准库 |
+| 样本 | 操作 | Omnison | Segment v0.5.4 | 倍率 | jsoniter v1.1.12 | Sonic v1.16.0 | 标准库 |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Small | Encode | 24.31 | 35.32 | 1.45× | 49.58 | 234.5 | 137.7 |
 | Small | Strict | 43.76 | 62.2 | 1.42× | 86.71 | 220.9 | 406.5 |
@@ -151,11 +151,11 @@ Small 的 Append 相差 0.07 ns，视为持平。Chat 严格解码每次分配 4
 
 ### 并发吞吐量
 
-在同一台 Apple M2 Max 上使用 Go 1.27.5 和 Segment v0.5.4。每组取 5 次吞吐量中位数，越高越好。倍率为 Omnic 吞吐量除以 Segment 吞吐量。每个进程启动其 `GOMAXPROCS` 8 倍的工作协程。表中的 1×12 和 4×3 都有 96 个工作协程，均由 Go 调度到系统线程，未固定线程或绑定 CPU。
+在同一台 Apple M2 Max 上使用 Go 1.27.5 和 Segment v0.5.4。每组取 5 次吞吐量中位数，越高越好。倍率为 Omnison 吞吐量除以 Segment 吞吐量。每个进程启动其 `GOMAXPROCS` 8 倍的工作协程。表中的 1×12 和 4×3 都有 96 个工作协程，均由 Go 调度到系统线程，未固定线程或绑定 CPU。
 
 [单进程基准](benchmarks/parallel_test.go) 使用 `RunParallel`。Append 为每个协程单独预分配输出，Encode 每次返回独立切片，Strict 每次使用新目标。[多进程基准](benchmarks/process_test.go) 启动 4 个独立进程，预热并检查结果后，用管道同时释放各子进程，按总完成量和实际经过时间计算。该测试不含进程启动、关闭或逐条 IPC 传输耗时。两个基准均直接调用单条接口，不包含批处理调度开销。
 
-| 样本 | 操作 | 进程 × GOMAXPROCS | Omnic 百万份/秒 | Segment 百万份/秒 | 倍率 |
+| 样本 | 操作 | 进程 × GOMAXPROCS | Omnison 百万份/秒 | Segment 百万份/秒 | 倍率 |
 |---|---|---:|---:|---:|---:|
 | Chat | Append | 1×1 | 0.759 | 0.633 | 1.20× |
 | Chat | Append | 1×4 | 3.001 | 2.501 | 1.20× |

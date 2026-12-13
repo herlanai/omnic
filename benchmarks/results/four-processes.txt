@@ -1,12 +1,12 @@
 goos: darwin
 goarch: arm64
-pkg: github.com/herlanai/omnic/benchmarks
+pkg: github.com/herlanai/omnison/benchmarks
 cpu: Apple M2 Max
-BenchmarkProcesses/Chat/Encode/Omnic-12         	 1291010	       493.4 ns/op	   2026875 docs/s
-BenchmarkProcesses/Chat/Encode/Omnic-12         	 1000000	       537.1 ns/op	   1861821 docs/s
-BenchmarkProcesses/Chat/Encode/Omnic-12         	 1112348	       475.4 ns/op	   2103495 docs/s
-BenchmarkProcesses/Chat/Encode/Omnic-12         	 1312382	       458.8 ns/op	   2179734 docs/s
-BenchmarkProcesses/Chat/Encode/Omnic-12         	 1334413	       451.5 ns/op	   2214745 docs/s
+BenchmarkProcesses/Chat/Encode/Omnison-12         	 1291010	       493.4 ns/op	   2026875 docs/s
+BenchmarkProcesses/Chat/Encode/Omnison-12         	 1000000	       537.1 ns/op	   1861821 docs/s
+BenchmarkProcesses/Chat/Encode/Omnison-12         	 1112348	       475.4 ns/op	   2103495 docs/s
+BenchmarkProcesses/Chat/Encode/Omnison-12         	 1312382	       458.8 ns/op	   2179734 docs/s
+BenchmarkProcesses/Chat/Encode/Omnison-12         	 1334413	       451.5 ns/op	   2214745 docs/s
 BenchmarkProcesses/Chat/Encode/Segment-12       	 1000000	       543.1 ns/op	   1841450 docs/s
 BenchmarkProcesses/Chat/Encode/Segment-12       	 1000000	       508.0 ns/op	   1968542 docs/s
 BenchmarkProcesses/Chat/Encode/Segment-12       	 1000000	       506.3 ns/op	   1975277 docs/s
@@ -22,11 +22,11 @@ BenchmarkProcesses/Chat/Encode/Jsoniter-12      	  432306	      1237 ns/op	    8
 BenchmarkProcesses/Chat/Encode/Jsoniter-12      	  455293	      1363 ns/op	    733835 docs/s
 BenchmarkProcesses/Chat/Encode/Jsoniter-12      	  474861	      1228 ns/op	    814208 docs/s
 BenchmarkProcesses/Chat/Encode/Jsoniter-12      	  463688	      1263 ns/op	    792073 docs/s
-BenchmarkProcesses/Chat/Strict/Omnic-12         	 1000000	       616.0 ns/op	   1623485 docs/s
-BenchmarkProcesses/Chat/Strict/Omnic-12         	  941871	       612.9 ns/op	   1631692 docs/s
-BenchmarkProcesses/Chat/Strict/Omnic-12         	 1000000	       608.7 ns/op	   1642962 docs/s
-BenchmarkProcesses/Chat/Strict/Omnic-12         	  848966	       669.3 ns/op	   1494154 docs/s
-BenchmarkProcesses/Chat/Strict/Omnic-12         	  902017	       633.3 ns/op	   1579143 docs/s
+BenchmarkProcesses/Chat/Strict/Omnison-12         	 1000000	       616.0 ns/op	   1623485 docs/s
+BenchmarkProcesses/Chat/Strict/Omnison-12         	  941871	       612.9 ns/op	   1631692 docs/s
+BenchmarkProcesses/Chat/Strict/Omnison-12         	 1000000	       608.7 ns/op	   1642962 docs/s
+BenchmarkProcesses/Chat/Strict/Omnison-12         	  848966	       669.3 ns/op	   1494154 docs/s
+BenchmarkProcesses/Chat/Strict/Omnison-12         	  902017	       633.3 ns/op	   1579143 docs/s
 BenchmarkProcesses/Chat/Strict/Segment-12       	  712074	       761.8 ns/op	   1312661 docs/s
 BenchmarkProcesses/Chat/Strict/Segment-12       	  834994	       782.7 ns/op	   1277588 docs/s
 BenchmarkProcesses/Chat/Strict/Segment-12       	  797077	       797.9 ns/op	   1253303 docs/s
@@ -43,4 +43,4 @@ BenchmarkProcesses/Chat/Strict/Jsoniter-12      	  475552	      1255 ns/op	    7
 BenchmarkProcesses/Chat/Strict/Jsoniter-12      	  504688	      1181 ns/op	    846716 docs/s
 BenchmarkProcesses/Chat/Strict/Jsoniter-12      	  546982	      1178 ns/op	    848593 docs/s
 PASS
-ok  	github.com/herlanai/omnic/benchmarks	32.248s
+ok  	github.com/herlanai/omnison/benchmarks	32.248s

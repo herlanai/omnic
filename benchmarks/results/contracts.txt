@@ -5,15 +5,15 @@
     contract_test.go:20: Multilingual 1021 bytes
     contract_test.go:20: Mixed 113 bytes
     contract_test.go:20: Large 73172 bytes
-    contract_test.go:35: Omnic nested_unknown true
-    contract_test.go:35: Omnic trailing true
-    contract_test.go:35: Omnic nul true
-    contract_test.go:35: Omnic utf8 true
-    contract_test.go:35: Omnic comma true
-    contract_test.go:35: Omnic escaped_key_and_owned true
-    contract_test.go:35: Omnic number_and_raw true
-    contract_test.go:35: Omnic omitzero true
-    contract_test.go:35: Omnic sort_html true
+    contract_test.go:35: Omnison nested_unknown true
+    contract_test.go:35: Omnison trailing true
+    contract_test.go:35: Omnison nul true
+    contract_test.go:35: Omnison utf8 true
+    contract_test.go:35: Omnison comma true
+    contract_test.go:35: Omnison escaped_key_and_owned true
+    contract_test.go:35: Omnison number_and_raw true
+    contract_test.go:35: Omnison omitzero true
+    contract_test.go:35: Omnison sort_html true
     contract_test.go:35: Segment nested_unknown true
     contract_test.go:35: Segment trailing true
     contract_test.go:35: Segment nul true
@@ -43,4 +43,4 @@
     contract_test.go:35: Sonic sort_html true
 --- PASS: TestContracts (0.00s)
 PASS
-ok  	github.com/herlanai/omnic/benchmarks	0.137s
+ok  	github.com/herlanai/omnison/benchmarks	0.137s

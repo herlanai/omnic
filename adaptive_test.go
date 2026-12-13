@@ -1,4 +1,4 @@
-package omnic_test
+package omnison_test
 
 import (
 	"bytes"
@@ -9,7 +9,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/herlanai/omnic"
+	"github.com/herlanai/omnison"
 )
 
 type smallEvent struct {
@@ -33,9 +33,9 @@ func checkEvent(t *testing.T, b []byte) {
 		}
 		ok := (!strict || utf8.Valid(b)) && ref.Decode(&want) == nil && ref.Decode(new(json.RawMessage)) == io.EOF
 		raw := bytes.Clone(b)
-		decode := omnic.Unmarshal
+		decode := omnison.Unmarshal
 		if strict {
-			decode = omnic.UnmarshalStrict
+			decode = omnison.UnmarshalStrict
 		}
 		err := decode(raw, &got)
 		clear(raw)
@@ -44,7 +44,7 @@ func checkEvent(t *testing.T, b []byte) {
 		}
 		if strict {
 			got = initial
-			err = omnic.UnmarshalStrictString(string(b), &got)
+			err = omnison.UnmarshalStrictString(string(b), &got)
 			if (err == nil) != ok || ok && !reflect.DeepEqual(got, want) {
 				t.Fatalf("string input=%q got %#v, %v want %#v, accepted=%t", b, got, err, want, ok)
 			}
@@ -70,7 +70,7 @@ func TestAdaptiveObject(t *testing.T) {
 		m := map[string]string{"id": strings.Repeat("a", n-9)}
 		raw, _ := json.Marshal(m)
 		var got map[string]string
-		if err := omnic.UnmarshalStrict(raw, &got); err != nil {
+		if err := omnison.UnmarshalStrict(raw, &got); err != nil {
 			t.Fatal(n, err)
 		}
 		clear(raw)

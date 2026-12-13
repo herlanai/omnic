@@ -1,4 +1,4 @@
-package omnic_test
+package omnison_test
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/herlanai/omnic"
+	"github.com/herlanai/omnison"
 )
 
 type envelope struct {
@@ -40,7 +40,7 @@ func TestMapRoundTrip(t *testing.T) {
 		if err := json.Unmarshal(wire, &want); err != nil {
 			t.Fatal(err)
 		}
-		if err := omnic.UnmarshalStrict(wire, &got); err != nil {
+		if err := omnison.UnmarshalStrict(wire, &got); err != nil {
 			t.Fatal(err)
 		}
 		clear(wire)
@@ -64,7 +64,7 @@ func TestMapMergeAndErrors(t *testing.T) {
 		if err := json.Unmarshal([]byte(s), &want); err != nil {
 			t.Fatal(err)
 		}
-		if err := omnic.UnmarshalStrict([]byte(s), &got); err != nil || !reflect.DeepEqual(got, want) {
+		if err := omnison.UnmarshalStrict([]byte(s), &got); err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s: %+v %v, want %+v", s, got, err, want)
 		}
 	}
@@ -73,7 +73,7 @@ func TestMapMergeAndErrors(t *testing.T) {
 		`{"labels":{"a" "x"}}`, `{"labels":{"a":"x" "b":"y"}}`, `{"scores":{"x":1e40}}`,
 		`{"events":{"x":[{"unknown":true}]}}`, "{\"labels\":{\"\xff\":\"x\"}}",
 	} {
-		if err := omnic.UnmarshalStrict([]byte(s), new(envelope)); err == nil {
+		if err := omnison.UnmarshalStrict([]byte(s), new(envelope)); err == nil {
 			t.Errorf("accepted %q", s)
 		}
 	}
@@ -87,19 +87,19 @@ func TestFloatBoundaries(t *testing.T) {
 		}
 	}
 	for _, s := range []string{"", "01", "-01", "1.", "1.e2", ".5", "1e", "-", "1e+-2", "1e-", "1e1000", "+1", "NaN", "Infinity", "0x1p1", "1_0", "--0"} {
-		if err := omnic.UnmarshalStrict([]byte(s), new(float64)); err == nil {
+		if err := omnison.UnmarshalStrict([]byte(s), new(float64)); err == nil {
 			t.Errorf("accepted %q", s)
 		}
 	}
 	for _, x := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
 		for _, v := range []any{envelope{Temperature: x}, []map[string]float64{{"bad": x}}, struct{ X float64 }{x}} {
 			var unsupported *json.UnsupportedValueError
-			if b, err := omnic.Marshal(v); b != nil || !errors.As(err, &unsupported) {
+			if b, err := omnison.Marshal(v); b != nil || !errors.As(err, &unsupported) {
 				t.Fatalf("%q: %v", b, err)
 			}
 			start := make([]byte, 3, 1024)
 			copy(start, "abc")
-			if b, err := omnic.Append(start, v); string(b) != "abc" || !errors.As(err, &unsupported) {
+			if b, err := omnison.Append(start, v); string(b) != "abc" || !errors.As(err, &unsupported) {
 				t.Fatalf("%q: %v", b, err)
 			}
 		}
@@ -116,7 +116,7 @@ func TestRecordStrings(t *testing.T) {
 		}
 		raw, _ := json.Marshal(v)
 		var got []message
-		if err := omnic.UnmarshalStrict(raw, &got); err != nil {
+		if err := omnison.UnmarshalStrict(raw, &got); err != nil {
 			t.Fatal(err)
 		}
 		clear(raw)
@@ -127,7 +127,7 @@ func TestRecordStrings(t *testing.T) {
 	prefix, _ := json.Marshal(a)
 	for _, bad := range []string{`{"role":"user"0}`, `{"role":"user\x"}`, "{\"role\":\"user\xff\"}"} {
 		raw := []byte("[" + string(prefix) + "," + bad + "]")
-		if err := omnic.UnmarshalStrict(raw, new([]message)); err == nil {
+		if err := omnison.UnmarshalStrict(raw, new([]message)); err == nil {
 			t.Errorf("accepted %q", raw)
 		}
 	}
@@ -140,7 +140,7 @@ func TestLargeBufferOwnership(t *testing.T) {
 			v[i] = message{"assistant", strings.Repeat(strconv.Itoa(i), 1200)}
 		}
 		want, _ := json.Marshal(v)
-		b, err := omnic.Marshal(v)
+		b, err := omnison.Marshal(v)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -151,7 +151,7 @@ func TestLargeBufferOwnership(t *testing.T) {
 		}
 		prefix := make([]byte, 3, len(want)+32)
 		copy(prefix, "abc")
-		if out, err := omnic.Append(prefix, v); err != nil || !bytes.Equal(out[:3], []byte("abc")) {
+		if out, err := omnison.Append(prefix, v); err != nil || !bytes.Equal(out[:3], []byte("abc")) {
 			t.Fatal(err)
 		}
 	}
@@ -171,7 +171,7 @@ func FuzzEnvelope(f *testing.F) {
 			compareEncode(t, y)
 		}
 		var got, want envelope
-		err, ref := omnic.Unmarshal(b, &got), json.Unmarshal(b, &want)
+		err, ref := omnison.Unmarshal(b, &got), json.Unmarshal(b, &want)
 		if (err == nil) != (ref == nil) || err == nil && !reflect.DeepEqual(got, want) {
 			t.Fatalf("%q: %v vs %v, %+v vs %+v", b, err, ref, got, want)
 		}
@@ -189,18 +189,18 @@ func (*mutatingHook) UnmarshalJSON(data []byte) error {
 func TestStrictString(t *testing.T) {
 	for _, raw := range []string{`{"model":"x","messages":[{"role":"user","content":"hi\n\u2601"}]}`, `{"limit":42}`, "null", "", "{}x", `{"bad":3}`, "{\"model\":\"\xff\"}"} {
 		var got, want request
-		err := omnic.UnmarshalStrictString(raw, &got)
-		ref := omnic.UnmarshalStrict([]byte(raw), &want)
+		err := omnison.UnmarshalStrictString(raw, &got)
+		ref := omnison.UnmarshalStrict([]byte(raw), &want)
 		if (err == nil) != (ref == nil) || err == nil && !reflect.DeepEqual(got, want) {
 			t.Fatalf("%q: %v vs %v", raw, err, ref)
 		}
 	}
 	raw := strings.Repeat("1", 8)
-	if err := omnic.UnmarshalStrictString(raw, new(mutatingHook)); err != nil || raw != "11111111" {
+	if err := omnison.UnmarshalStrictString(raw, new(mutatingHook)); err != nil || raw != "11111111" {
 		t.Fatal(raw, err)
 	}
 	var v envelope
-	if err := omnic.UnmarshalStrictString(`{"temperature":0.75,"labels":{"a":"test"}}`, &v); err != nil || v.Labels["a"] != "test" || v.Temperature != 0.75 {
+	if err := omnison.UnmarshalStrictString(`{"temperature":0.75,"labels":{"a":"test"}}`, &v); err != nil || v.Labels["a"] != "test" || v.Temperature != 0.75 {
 		t.Fatal(v, err)
 	}
 }
@@ -213,7 +213,7 @@ func TestDistinctOwnedStrings(t *testing.T) {
 		}
 		raw, _ := json.Marshal(want)
 		var got []message
-		if err := omnic.UnmarshalStrict(raw, &got); err != nil {
+		if err := omnison.UnmarshalStrict(raw, &got); err != nil {
 			t.Fatal(err)
 		}
 		clear(raw)

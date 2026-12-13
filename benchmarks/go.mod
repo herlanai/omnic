@@ -1,4 +1,4 @@
-module github.com/herlanai/omnic/benchmarks
+module github.com/herlanai/omnison/benchmarks
 
 go 1.25.0
 
@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	github.com/bytedance/sonic v1.16.0
-	github.com/herlanai/omnic v0.0.0
+	github.com/herlanai/omnison v0.0.0
 	github.com/json-iterator/go v1.1.12
 	github.com/segmentio/encoding v0.5.4
 )
@@ -24,4 +24,4 @@ require (
 	golang.org/x/sys v0.22.0 // indirect
 )
 
-replace github.com/herlanai/omnic => ..
+replace github.com/herlanai/omnison => ..

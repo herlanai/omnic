@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bytedance/sonic"
-	"github.com/herlanai/omnic"
+	"github.com/herlanai/omnison"
 	jsoniter "github.com/json-iterator/go"
 	segment "github.com/segmentio/encoding/json"
 )
@@ -94,7 +94,7 @@ var codecs = []struct {
 	encode func(any) ([]byte, error)
 	decode decoder
 }{
-	{"Omnic", omnic.Marshal, omnic.UnmarshalStrict},
+	{"Omnison", omnison.Marshal, omnison.UnmarshalStrict},
 	{"Segment", segment.Marshal, checked(fluxSegment)},
 	{"Jsoniter", iter.Marshal, checked(iter.Unmarshal)},
 	{"Sonic", sonicStd.Marshal, checked(sonicStd.Unmarshal)},
@@ -105,7 +105,7 @@ var appenders = []struct {
 	name string
 	fn   func([]byte, any) ([]byte, error)
 }{
-	{"Omnic", omnic.Append},
+	{"Omnison", omnison.Append},
 	{"Segment", func(b []byte, v any) ([]byte, error) {
 		return segment.Append(b, v, segment.EscapeHTML|segment.SortMapKeys)
 	}},
@@ -196,7 +196,7 @@ func BenchmarkJSON(b *testing.B) {
 		for _, c := range codecs {
 			runDecode("Strict", c.name, c.decode)
 		}
-		runDecode("Decode", "Omnic", omnic.Unmarshal)
+		runDecode("Decode", "Omnison", omnison.Unmarshal)
 		runDecode("Decode", "Segment", segment.Unmarshal)
 		runDecode("Decode", "Sonic", sonic.Unmarshal)
 		runDecode("Decode", "Jsoniter", jsoniter.Unmarshal)

@@ -1,5 +1,5 @@
-// Package omnic encodes JSON and binds JSON requests to Go values.
-package omnic
+// Package omnison encodes JSON and binds JSON requests to Go values.
+package omnison
 
 import (
 	"encoding"

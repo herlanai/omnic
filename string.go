@@ -1,4 +1,4 @@
-package omnic
+package omnison
 
 import (
 	"encoding/binary"

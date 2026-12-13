@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bytedance/sonic"
-	"github.com/herlanai/omnic"
+	"github.com/herlanai/omnison"
 )
 
 // Run the same operations with more runnable callers than processors. Only the
@@ -97,8 +97,8 @@ func BenchmarkParallel(b *testing.B) {
 		}
 		// Both shared modes may retain the entire private document. Include
 		// conversion from caller-owned bytes in the timed region.
-		runStrict("OmnicShared", func(b []byte, v any) error {
-			return omnic.UnmarshalStrictString(string(b), v)
+		runStrict("OmnisonShared", func(b []byte, v any) error {
+			return omnison.UnmarshalStrictString(string(b), v)
 		})
 		runStrict("SonicShared", checked(sonicShared.Unmarshal))
 	}
@@ -118,7 +118,7 @@ func BenchmarkImmutable(b *testing.B) {
 			name   string
 			decode func(string, any) error
 		}{
-			{"Omnic", omnic.UnmarshalStrictString},
+			{"Omnison", omnison.UnmarshalStrictString},
 			{"Sonic", func(s string, v any) error {
 				if !utf8.ValidString(s) {
 					return errors.New("invalid UTF-8")

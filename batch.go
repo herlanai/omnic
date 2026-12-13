@@ -1,4 +1,4 @@
-package omnic
+package omnison
 
 import (
 	"context"
@@ -14,7 +14,7 @@ type BatchError struct {
 	Err   error
 }
 
-func (e *BatchError) Error() string { return fmt.Sprintf("omnic: item %d: %v", e.Index, e.Err) }
+func (e *BatchError) Error() string { return fmt.Sprintf("omnison: item %d: %v", e.Index, e.Err) }
 func (e *BatchError) Unwrap() error { return e.Err }
 
 // MarshalBatch encodes independent documents in input order. A non-positive

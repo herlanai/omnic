@@ -1,4 +1,4 @@
-package omnic
+package omnison
 
 import (
 	"bytes"
@@ -67,7 +67,7 @@ func decode(data []byte, dst any, strict bool, source string) error {
 			return json.Unmarshal(data, dst)
 		}
 		if !utf8.Valid(data) {
-			return errors.New("omnic: invalid UTF-8")
+			return errors.New("omnison: invalid UTF-8")
 		}
 		dec := json.NewDecoder(bytes.NewReader(data))
 		dec.DisallowUnknownFields()
@@ -98,7 +98,7 @@ func decode(data []byte, dst any, strict bool, source string) error {
 }
 
 func (d *decoder) fail(msg string) error {
-	return fmt.Errorf("omnic: %s at byte %d", msg, d.i+1)
+	return fmt.Errorf("omnison: %s at byte %d", msg, d.i+1)
 }
 
 func (d *decoder) space() {
@@ -274,7 +274,7 @@ func (d *decoder) object(p *plan, v reflect.Value, n int) error {
 			}
 			f = p.find(key)
 			if f == nil && d.strict {
-				return fmt.Errorf("omnic: unknown field %q at byte %d", key, d.i)
+				return fmt.Errorf("omnison: unknown field %q at byte %d", key, d.i)
 			}
 		}
 		d.space()

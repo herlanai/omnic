@@ -1,4 +1,4 @@
-package omnic_test
+package omnison_test
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/herlanai/omnic"
+	"github.com/herlanai/omnison"
 )
 
 func TestBatch(t *testing.T) {
@@ -27,7 +27,7 @@ func TestBatch(t *testing.T) {
 		values[i] = message{"user", strconv.Itoa(i) + "云\n"}
 	}
 	for _, workers := range []int{1, 4, 0, 32} {
-		wire, err := omnic.MarshalBatch(ctx, values, workers)
+		wire, err := omnison.MarshalBatch(ctx, values, workers)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,25 +37,25 @@ func TestBatch(t *testing.T) {
 				t.Fatalf("out of order at %d", i)
 			}
 		}
-		got, err := omnic.UnmarshalBatchStrict[message](ctx, wire, workers)
+		got, err := omnison.UnmarshalBatchStrict[message](ctx, wire, workers)
 		if err != nil || !reflect.DeepEqual(got, values) {
 			t.Fatal("strict round trip", err)
 		}
 		wire[37] = []byte(`{"extra":1}`)
 		wire[909] = []byte("!")
-		got, err = omnic.UnmarshalBatchStrict[message](ctx, wire, workers)
-		var be *omnic.BatchError
+		got, err = omnison.UnmarshalBatchStrict[message](ctx, wire, workers)
+		var be *omnison.BatchError
 		if got != nil || !errors.As(err, &be) || be.Index != 37 {
 			t.Fatalf("wrong batch error: %v", err)
 		}
-		if _, err := omnic.UnmarshalBatch[message](ctx, wire, workers); !errors.As(err, &be) || be.Index != 909 {
+		if _, err := omnison.UnmarshalBatch[message](ctx, wire, workers); !errors.As(err, &be) || be.Index != 909 {
 			t.Fatal(err)
 		}
 	}
-	if got, err := omnic.MarshalBatch[int](ctx, nil, 4); err != nil || len(got) != 0 {
+	if got, err := omnison.MarshalBatch[int](ctx, nil, 4); err != nil || len(got) != 0 {
 		t.Fatal(got, err)
 	}
-	_, err := omnic.MarshalBatch(ctx, []any{1, make(chan int)}, 7)
+	_, err := omnison.MarshalBatch(ctx, []any{1, make(chan int)}, 7)
 	var unsupported *json.UnsupportedTypeError
 	if !errors.As(err, &unsupported) {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func TestBatchCancellation(t *testing.T) {
 		values[i] = blockingValue{started, release, &active}
 	}
 	done := make(chan error, 1)
-	go func() { _, err := omnic.MarshalBatch(ctx, values, 3); done <- err }()
+	go func() { _, err := omnison.MarshalBatch(ctx, values, 3); done <- err }()
 	for range 3 {
 		select {
 		case <-started:
@@ -101,7 +101,7 @@ func TestBatchCancellation(t *testing.T) {
 	if err := <-done; !errors.Is(err, context.Canceled) || active.Load() != 0 || len(started) != 0 {
 		t.Fatalf("err %v, active %d, extra work %d", err, active.Load(), len(started))
 	}
-	if _, err := omnic.UnmarshalBatch[int](ctx, nil, 1); !errors.Is(err, context.Canceled) {
+	if _, err := omnison.UnmarshalBatch[int](ctx, nil, 1); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }
@@ -109,7 +109,7 @@ func TestBatchCancellation(t *testing.T) {
 func TestConcurrentLines(t *testing.T) {
 	const n = 512
 	var buf bytes.Buffer
-	enc := omnic.NewLineEncoder(&buf)
+	enc := omnison.NewLineEncoder(&buf)
 	var wg sync.WaitGroup
 	for i := range n {
 		wg.Add(1)
@@ -121,7 +121,7 @@ func TestConcurrentLines(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	dec := omnic.NewLineDecoder(&buf, 0)
+	dec := omnison.NewLineDecoder(&buf, 0)
 	values := make([]message, n)
 	for i := range n {
 		wg.Add(1)
@@ -152,7 +152,7 @@ type shortWriter int
 func (w *shortWriter) Write(b []byte) (int, error) { *w++; return len(b) - 1, nil }
 
 func TestLineBoundaries(t *testing.T) {
-	d := omnic.NewLineDecoder(strings.NewReader("1\r\n\n!\n2"), 1)
+	d := omnison.NewLineDecoder(strings.NewReader("1\r\n\n!\n2"), 1)
 	var n int
 	if err := d.Decode(&n); err != nil || n != 1 {
 		t.Fatal(n, err)
@@ -166,15 +166,15 @@ func TestLineBoundaries(t *testing.T) {
 		t.Fatal(n, err)
 	}
 	for _, s := range []string{"12\n", "123456", "12"} {
-		d := omnic.NewLineDecoder(strings.NewReader(s), 1)
+		d := omnison.NewLineDecoder(strings.NewReader(s), 1)
 		for range 2 {
-			if !errors.Is(d.Decode(&n), omnic.ErrLineTooLong) {
+			if !errors.Is(d.Decode(&n), omnison.ErrLineTooLong) {
 				t.Fatal("limit", s)
 			}
 		}
 	}
 	var w shortWriter
-	e := omnic.NewLineEncoder(&w)
+	e := omnison.NewLineEncoder(&w)
 	if err := e.Encode(make(chan int)); err == nil {
 		t.Fatal("unsupported type")
 	}
@@ -189,9 +189,9 @@ func TestLineBoundaries(t *testing.T) {
 }
 
 func TestPipeRoundTrip(t *testing.T) {
-	if os.Getenv("OMNIC_PIPE_TEST") == "child" {
-		d := omnic.NewLineDecoder(os.Stdin, 128<<10)
-		e := omnic.NewLineEncoder(os.Stdout)
+	if os.Getenv("OMNISON_PIPE_TEST") == "child" {
+		d := omnison.NewLineDecoder(os.Stdin, 128<<10)
+		e := omnison.NewLineEncoder(os.Stdout)
 		for {
 			var v message
 			if err := d.Decode(&v); err == io.EOF {
@@ -212,7 +212,7 @@ func TestPipeRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestPipeRoundTrip$")
-	cmd.Env = append(os.Environ(), "OMNIC_PIPE_TEST=child")
+	cmd.Env = append(os.Environ(), "OMNISON_PIPE_TEST=child")
 	cmd.Stderr = os.Stderr
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -231,7 +231,7 @@ func TestPipeRoundTrip(t *testing.T) {
 			_ = cmd.Wait()
 		}
 	}()
-	e, d := omnic.NewLineEncoder(in), omnic.NewLineDecoder(out, 128<<10)
+	e, d := omnison.NewLineEncoder(in), omnison.NewLineDecoder(out, 128<<10)
 	for i := range 8 {
 		body := fmt.Sprintf("%d\n%s", i, strings.Repeat("云", i*4000))
 		if err := e.Encode(message{"user", body}); err != nil {
@@ -263,7 +263,7 @@ func TestBatchPanic(t *testing.T) {
 			t.Errorf("panic was %v", v)
 		}
 	}()
-	_, _ = omnic.MarshalBatch(context.Background(), make([]panicValue, 100), 8)
+	_, _ = omnison.MarshalBatch(context.Background(), make([]panicValue, 100), 8)
 }
 
 // More types than cache slots guarantee collisions, even on a cold start.
@@ -284,11 +284,11 @@ func TestConcurrentTypes(t *testing.T) {
 			for i, typ := range types {
 				v := reflect.New(typ)
 				wire := []byte(fmt.Sprintf(`{"v%d":%d}`, i, worker))
-				if err := omnic.UnmarshalStrict(wire, v.Interface()); err != nil {
+				if err := omnison.UnmarshalStrict(wire, v.Interface()); err != nil {
 					t.Error(err)
 					return
 				}
-				out, err := omnic.Marshal(v.Elem().Interface())
+				out, err := omnison.Marshal(v.Elem().Interface())
 				if err != nil || !bytes.Equal(out, wire) {
 					t.Errorf("%s vs %s, %v", wire, out, err)
 					return
